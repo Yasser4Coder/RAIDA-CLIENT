@@ -8,6 +8,7 @@ import MembersPage from './pages/MembersPage'
 import MemberProfilePage from './pages/MemberProfilePage'
 import ExpertsPage from './pages/ExpertsPage'
 import ProgramsPage from './pages/ProgramsPage'
+import CourseDetailPage from './pages/CourseDetailPage'
 import ServicesDirectoryPage from './pages/ServicesDirectoryPage'
 import AcademiesPage from './pages/AcademiesPage'
 import BrandsPage from './pages/BrandsPage'
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="members/:id" element={<MemberProfilePage />} />
           <Route path="experts" element={<ExpertsPage />} />
           <Route path="programs" element={<ProgramsPage />} />
+          <Route path="programs/:slug" element={<CourseDetailPage />} />
           <Route path="services" element={<ServicesDirectoryPage />} />
           <Route path="academies" element={<AcademiesPage />} />
           <Route path="brands" element={<BrandsPage />} />

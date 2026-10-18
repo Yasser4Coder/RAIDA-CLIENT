@@ -47,6 +47,18 @@ export const catalogApi = {
     apiRequest<import('../types/api').CmsOpportunity[]>('/opportunities', { auth: false }),
   announcements: () =>
     apiRequest<import('../types/api').Announcement[]>('/announcements', { auth: false }),
+  courses: () =>
+    apiRequest<import('../types/api').CourseAnnouncement[]>('/courses', { auth: false }),
+  course: (slug: string) =>
+    apiRequest<import('../types/api').CourseAnnouncement>(`/courses/${slug}`, { auth: false }),
+  registerCourse: (
+    slug: string,
+    payload: { name: string; email: string; phone?: string; notes?: string },
+  ) =>
+    apiRequest<{ received: boolean; id: string; status: string }>(`/courses/${slug}/register`, {
+      method: 'POST',
+      body: payload,
+    }),
 }
 
 export const authApi = {
@@ -381,4 +393,29 @@ export const adminApi = {
     }),
   deleteAnnouncement: (id: string) =>
     apiRequest<void>(`/admin/announcements/${id}`, { method: 'DELETE' }),
+
+  courses: () =>
+    apiRequest<import('../types/api').CourseAnnouncement[]>('/admin/courses'),
+  upsertCourse: (payload: Record<string, unknown>) =>
+    apiRequest<import('../types/api').CourseAnnouncement>('/admin/courses', {
+      method: 'POST',
+      body: payload,
+    }),
+  deleteCourse: (id: string) => apiRequest<void>(`/admin/courses/${id}`, { method: 'DELETE' }),
+  courseRegistrations: (query?: Record<string, string | number | undefined>) =>
+    apiList<import('../types/api').CourseRegistration>('/admin/course-registrations', query),
+  updateCourseRegistrationStatus: (
+    id: string,
+    status: string,
+    adminNotes?: string | null,
+  ) =>
+    apiRequest<import('../types/api').CourseRegistration>(
+      `/admin/course-registrations/${id}/status`,
+      {
+        method: 'PATCH',
+        body: { status, adminNotes },
+      },
+    ),
+  deleteCourseRegistration: (id: string) =>
+    apiRequest<void>(`/admin/course-registrations/${id}`, { method: 'DELETE' }),
 }

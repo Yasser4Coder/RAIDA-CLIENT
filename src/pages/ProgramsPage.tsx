@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   BookOpen,
   ChevronLeft,
@@ -8,6 +9,7 @@ import {
   Users,
   Sparkles,
   Calendar,
+  ArrowLeft,
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import Button from '../components/ui/Button'
@@ -35,6 +37,7 @@ export default function ProgramsPage() {
   const calendarRef = useRef<HTMLElement>(null)
   const { reduce, fadeUp } = useMotionSafe()
   const { data: apiPrograms } = useAsyncData(() => catalogApi.programs(), [])
+  const { data: openCourses } = useAsyncData(() => catalogApi.courses(), [])
 
   const annualPrograms = useMemo(() => {
     const fromApi = (apiPrograms ?? []).filter((p) => p.kind === 'annual')
@@ -173,6 +176,94 @@ export default function ProgramsPage() {
       </section>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 space-y-20 sm:space-y-28">
+        {/* Open course announcements */}
+        {(openCourses?.length ?? 0) > 0 && (
+          <Reveal>
+            <section className="pt-2">
+              <div className="max-w-2xl mb-8">
+                <p className="text-[11px] font-semibold tracking-[0.16em] text-gold-dark uppercase">
+                  دورات مفتوحة للتسجيل
+                </p>
+                <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold text-navy tracking-[-0.02em] leading-tight">
+                  سجّلي في دورة قادمة
+                </h2>
+                <p className="mt-3 text-muted leading-relaxed">
+                  إعلانات الدورات الحالية — كل دورة لها صفحة تسجيل خاصة.
+                </p>
+              </div>
+              <Stagger className="grid md:grid-cols-2 gap-4">
+                {openCourses!.map((c) => (
+                  <StaggerItem key={c.id}>
+                    <Link
+                      to={`/programs/${c.slug}`}
+                      className="group flex flex-col h-full rounded-[22px] bg-white hairline shadow-xs overflow-hidden hover:shadow-sm transition-shadow"
+                    >
+                      {c.image && (
+                        <div className="relative aspect-[4/5] overflow-hidden bg-navy/5">
+                          <SafeImg
+                            src={c.image}
+                            fallback={heroImage}
+                            alt=""
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-navy/50 to-transparent" />
+                        </div>
+                      )}
+                      <div className="p-6 flex flex-col flex-1">
+                        <div className="flex flex-wrap gap-2">
+                          {c.field && (
+                            <span className="rounded-full bg-navy text-gold px-2.5 py-1 text-[11px] font-semibold">
+                              {c.field}
+                            </span>
+                          )}
+                          {c.registrationOpen !== false ? (
+                            <span className="rounded-full bg-gold/15 text-gold-dark px-2.5 py-1 text-[11px] font-semibold">
+                              التسجيل مفتوح
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-navy/5 text-muted px-2.5 py-1 text-[11px] font-medium">
+                              التسجيل مغلق
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-3 text-xl font-extrabold text-navy tracking-[-0.02em] leading-snug">
+                          {c.title}
+                        </h3>
+                        {c.summary && (
+                          <p className="mt-2 text-sm text-muted leading-relaxed line-clamp-2">
+                            {c.summary}
+                          </p>
+                        )}
+                        <div className="mt-4 flex flex-wrap gap-3 text-[12px] text-muted">
+                          {c.trainer && (
+                            <span className="inline-flex items-center gap-1">
+                              <Users className="w-3.5 h-3.5" /> {c.trainer}
+                            </span>
+                          )}
+                          {c.duration && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" /> {c.duration}
+                            </span>
+                          )}
+                          {c.startDate && (
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5" /> {c.startDate}
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-auto pt-5 inline-flex items-center gap-1 text-[13px] font-bold text-rose group-hover:gap-2 transition-all">
+                          صفحة التسجيل
+                          <ArrowLeft className="w-4 h-4" />
+                        </span>
+                      </div>
+                    </Link>
+                  </StaggerItem>
+                ))}
+              </Stagger>
+            </section>
+          </Reveal>
+        )}
+
         {/* Outcomes */}
         <Reveal>
           <section className="pt-2">

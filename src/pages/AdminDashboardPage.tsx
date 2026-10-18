@@ -10,7 +10,7 @@ import {
   DollarSign, LayoutDashboard, Search,
   Pencil, Trash2, Plus, ExternalLink, LogOut, Menu, X, Shield,
   Inbox, MessageSquare, UserCheck, Clock, Megaphone, Trophy, BookOpen,
-  Sparkles,
+  Sparkles, GraduationCap,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import Badge from '../components/ui/Badge'
@@ -36,6 +36,8 @@ import type {
   CmsProgram,
   CommunityCard,
   Consultation,
+  CourseAnnouncement,
+  CourseRegistration,
   EventItem,
   Partner,
   PartnershipInquiry,
@@ -72,6 +74,7 @@ const navGroups: { label: string; items: NavItem[]; financeOnly?: boolean }[] = 
     items: [
       { id: 'partnerships', label: 'الشراكات', icon: Handshake, hint: 'الشركاء والطلبات ومستويات الرعاية' },
       { id: 'consultations', label: 'الاستشارات', icon: MessageSquare, hint: 'طلبات الاستشارة والردود والأرشفة' },
+      { id: 'courses', label: 'الدورات', icon: GraduationCap, hint: 'إعلانات الدورات وتسجيلات المشتركات' },
       { id: 'plans', label: 'خطط العضوية', icon: CreditCard, hint: 'مزايا الخطط وصلاحيات الدخول' },
     ],
   },
@@ -118,6 +121,7 @@ type Editor =
   | { kind: 'program'; item?: CmsProgram }
   | { kind: 'opportunity'; item?: CmsOpportunity }
   | { kind: 'announcement'; item?: Announcement }
+  | { kind: 'course'; item?: CourseAnnouncement }
   | null
 
 function LoginForm({
@@ -355,12 +359,15 @@ function ActionBar({
 function IconActions({
   onEdit,
   onDelete,
+  extra,
 }: {
   onEdit: () => void
   onDelete?: () => void
+  extra?: ReactNode
 }) {
   return (
     <div className="flex items-center gap-1">
+      {extra}
       <button
         type="button"
         onClick={onEdit}
@@ -395,6 +402,8 @@ export default function AdminDashboardPage() {
   const [brandsPage, setBrandsPage] = useState(1)
   const [eventsPage, setEventsPage] = useState(1)
   const [consultationsPage, setConsultationsPage] = useState(1)
+  const [courseRegsPage, setCourseRegsPage] = useState(1)
+  const [courseRegFilter, setCourseRegFilter] = useState('')
   const [telegramTestBusy, setTelegramTestBusy] = useState(false)
   const [telegramTestHint, setTelegramTestHint] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor>(null)
@@ -423,6 +432,7 @@ export default function AdminDashboardPage() {
     setBrandsPage(1)
     setEventsPage(1)
     setConsultationsPage(1)
+    setCourseRegsPage(1)
   }, [active])
 
   const {
@@ -619,6 +629,33 @@ export default function AdminDashboardPage() {
     [user?.id, user?.role, active, consultationsPage],
   )
 
+  const {
+    data: adminCourses,
+    loading: coursesLoading,
+    error: coursesError,
+    reload: reloadCourses,
+  } = useAsyncData(
+    () => (allowed && active === 'courses' ? adminApi.courses() : Promise.resolve([])),
+    [user?.id, user?.role, active],
+  )
+
+  const {
+    data: courseRegsPayload,
+    loading: courseRegsLoading,
+    error: courseRegsError,
+    reload: reloadCourseRegs,
+  } = useAsyncData(
+    () =>
+      allowed && active === 'courses'
+        ? adminApi.courseRegistrations({
+            page: courseRegsPage,
+            limit: ADMIN_PAGE_SIZE,
+            ...(courseRegFilter ? { courseId: courseRegFilter } : {}),
+          })
+        : Promise.resolve({ data: [] as CourseRegistration[], meta: undefined }),
+    [user?.id, user?.role, active, courseRegsPage, courseRegFilter],
+  )
+
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
 
   if (authLoading) {
@@ -705,6 +742,9 @@ export default function AdminDashboardPage() {
   const announcementList = announcements ?? []
   const consultationList = consultationsPayload?.data ?? []
   const consultationsMeta = consultationsPayload?.meta
+  const courseList = adminCourses ?? []
+  const courseRegList = courseRegsPayload?.data ?? []
+  const courseRegsMeta = courseRegsPayload?.meta
   const memberOptions = (membersPayload?.data ?? []).map((m) => ({ value: m.id, label: m.name }))
   const recentMembers = overview?.recentMembers ?? []
   const recentConsultations = overview?.recentConsultations ?? []
@@ -718,6 +758,7 @@ export default function AdminDashboardPage() {
     (active === 'events' && eventsLoading) ||
     (active === 'partnerships' && (partnersLoading || tiersLoading || inquiriesLoading)) ||
     (active === 'consultations' && consultationsLoading) ||
+    (active === 'courses' && (coursesLoading || courseRegsLoading)) ||
     (active === 'content' &&
       (storiesLoading ||
         cardsLoading ||
@@ -735,6 +776,7 @@ export default function AdminDashboardPage() {
     (active === 'events' && eventsError) ||
     (active === 'partnerships' && (partnersError || tiersError || inquiriesError)) ||
     (active === 'consultations' && consultationsError) ||
+    (active === 'courses' && (coursesError || courseRegsError)) ||
     (active === 'content' &&
       (storiesError ||
         cardsError ||
@@ -764,6 +806,10 @@ export default function AdminDashboardPage() {
       reloadInquiries()
     }
     if (active === 'consultations') reloadConsultations()
+    if (active === 'courses') {
+      reloadCourses()
+      reloadCourseRegs()
+    }
     if (active === 'plans') {
       reloadOverview()
       reloadPlans()
@@ -1017,6 +1063,33 @@ export default function AdminDashboardPage() {
     { name: 'is_published', label: 'منشور', type: 'toggle' },
   ]
 
+  const courseFields: AdminField[] = [
+    { name: 'title', label: 'عنوان الدورة', required: true },
+    { name: 'slug', label: 'الرابط (slug) — اختياري' },
+    { name: 'summary', label: 'ملخص قصير', type: 'textarea' },
+    { name: 'description', label: 'الوصف التفصيلي', type: 'textarea' },
+    { name: 'trainer', label: 'المدربة' },
+    { name: 'duration', label: 'المدة' },
+    { name: 'mode', label: 'النمط (حضوري / أونلاين)' },
+    { name: 'location', label: 'المكان' },
+    { name: 'start_date', label: 'تاريخ البداية' },
+    { name: 'end_date', label: 'تاريخ النهاية' },
+    { name: 'price', label: 'السعر للعامة' },
+    { name: 'member_price', label: 'سعر الأعضاء' },
+    { name: 'field', label: 'المجال' },
+    { name: 'capacity', label: 'السعة', type: 'number' },
+    {
+      name: 'image',
+      label: 'صورة الدورة',
+      type: 'image',
+      aspectRatio: '4 / 5',
+      hint: 'أبعاد منشور إنستغرام: 1080×1350 بكسل (نسبة 4:5)',
+    },
+    { name: 'sort_order', label: 'الترتيب', type: 'number' },
+    { name: 'registration_open', label: 'التسجيل مفتوح', type: 'toggle' },
+    { name: 'is_published', label: 'منشور', type: 'toggle' },
+  ]
+
   const storyFields: AdminField[] = [
     { name: 'title', label: 'العنوان', required: true },
     { name: 'excerpt', label: 'المقتطف', type: 'textarea', required: true },
@@ -1253,6 +1326,41 @@ export default function AdminDashboardPage() {
         submit: (values: Record<string, unknown>) =>
           adminApi.upsertAnnouncement(editor.item ? { id: editor.item.id, ...values } : values),
         reload: reloadAnnouncements,
+      }
+    }
+    if (editor.kind === 'course') {
+      return {
+        title: editor.item ? 'تعديل دورة' : 'إعلان دورة جديدة',
+        fields: courseFields,
+        initial: editor.item
+          ? {
+              title: editor.item.title,
+              slug: editor.item.slug,
+              summary: editor.item.summary,
+              description: editor.item.description,
+              trainer: editor.item.trainer,
+              duration: editor.item.duration,
+              mode: editor.item.mode,
+              location: editor.item.location,
+              start_date: editor.item.startDate,
+              end_date: editor.item.endDate,
+              price: editor.item.price,
+              member_price: editor.item.memberPrice,
+              field: editor.item.field,
+              capacity: editor.item.capacity,
+              image: editor.item.image,
+              sort_order: editor.item.sortOrder,
+              registration_open: editor.item.registrationOpen !== false,
+              is_published: editor.item.isPublished !== false,
+            }
+          : {
+              registration_open: true,
+              is_published: true,
+              sort_order: 0,
+            },
+        submit: (values: Record<string, unknown>) =>
+          adminApi.upsertCourse(editor.item ? { id: editor.item.id, ...values } : values),
+        reload: reloadCourses,
       }
     }
     return {
@@ -2197,6 +2305,228 @@ export default function AdminDashboardPage() {
                       page={consultationsPage}
                       onPageChange={setConsultationsPage}
                       itemLabel="استشارة"
+                    />
+                  </Panel>
+                </div>
+              )}
+
+              {active === 'courses' && (
+                <div className="space-y-6 animate-fade-up">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <p className="text-[13px] text-muted tabular-nums">
+                        {courseList.length.toLocaleString('ar-DZ')} إعلان دورة
+                      </p>
+                      <p className="text-[12px] text-muted mt-0.5">
+                        كل دورة لها صفحة تسجيل على{' '}
+                        <span className="font-semibold text-navy" dir="ltr">
+                          /programs/[slug]
+                        </span>
+                      </p>
+                    </div>
+                    <Button variant="gold" size="sm" onClick={() => setEditor({ kind: 'course' })}>
+                      <Plus className="w-4 h-4" /> إعلان دورة
+                    </Button>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
+                    {courseList.map((c) => (
+                      <Panel key={c.id} className="p-4 sm:p-5 space-y-3">
+                        <div className="flex items-start gap-3">
+                          {c.image ? (
+                            <SafeImg
+                              src={c.image}
+                              fallback={eventFallback}
+                              alt=""
+                              className="w-[72px] aspect-[4/5] rounded-[14px] object-cover ring-1 ring-navy/8 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-[72px] aspect-[4/5] rounded-[14px] bg-navy/[0.04] ring-1 ring-navy/8 flex items-center justify-center shrink-0">
+                              <GraduationCap className="w-6 h-6 text-navy/50" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-navy truncate">{c.title}</p>
+                            <p className="text-[11px] text-muted mt-0.5 truncate" dir="ltr">
+                              /programs/{c.slug}
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              <Badge variant={c.isPublished !== false ? 'gold' : 'soft'}>
+                                {c.isPublished !== false ? 'منشور' : 'مسودة'}
+                              </Badge>
+                              <Badge variant={c.registrationOpen !== false ? 'rose' : 'soft'}>
+                                {c.registrationOpen !== false ? 'تسجيل مفتوح' : 'مغلق'}
+                              </Badge>
+                              {c.registrationCount != null && (
+                                <Badge variant="soft">
+                                  {c.registrationCount.toLocaleString('ar-DZ')} مسجّلة
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                          <IconActions
+                            onEdit={() => setEditor({ kind: 'course', item: c })}
+                            onDelete={async () => {
+                              if (!confirmDelete(c.title)) return
+                              await adminApi.deleteCourse(c.id)
+                              reloadCourses()
+                              reloadCourseRegs()
+                            }}
+                            extra={
+                              <a
+                                href={`/programs/${c.slug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="h-8 w-8 rounded-full bg-ivory ring-1 ring-navy/8 flex items-center justify-center pressable"
+                                title="فتح صفحة التسجيل"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 text-navy" />
+                              </a>
+                            }
+                          />
+                        </div>
+                      </Panel>
+                    ))}
+                    {courseList.length === 0 && (
+                      <Panel className="sm:col-span-2">
+                        <EmptyState
+                          title="لا توجد دورات بعد"
+                          hint="أضيفي إعلان دورة ليظهر في /programs مع صفحة تسجيل خاصة."
+                        />
+                      </Panel>
+                    )}
+                  </div>
+
+                  <Panel className="divide-y divide-navy/[0.06] overflow-hidden">
+                    <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold text-navy">تسجيلات الدورات</h3>
+                        <p className="text-[12px] text-muted mt-0.5 tabular-nums">
+                          {courseRegsMeta?.total != null
+                            ? `${courseRegsMeta.total.toLocaleString('ar-DZ')} تسجيل`
+                            : 'الطلبات الواردة'}
+                        </p>
+                      </div>
+                      <select
+                        value={courseRegFilter}
+                        onChange={(e) => {
+                          setCourseRegFilter(e.target.value)
+                          setCourseRegsPage(1)
+                        }}
+                        className="px-3 py-2 rounded-[12px] border border-navy/10 bg-white text-sm focus:outline-none focus:border-gold/50 max-w-xs"
+                      >
+                        <option value="">كل الدورات</option>
+                        {courseList.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {courseRegList.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`p-4 sm:p-5 ${item.status === 'new' ? 'bg-rose-soft/25' : ''}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-bold text-navy">{item.name}</p>
+                            <p className="text-[12px] text-muted mt-0.5">
+                              {item.email}
+                              {item.phone ? ` · ${item.phone}` : ''}
+                            </p>
+                            <p className="text-[12px] text-muted mt-1">
+                              الدورة:{' '}
+                              {item.courseSlug ? (
+                                <a
+                                  href={`/programs/${item.courseSlug}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="font-semibold text-navy hover:text-rose"
+                                >
+                                  {item.courseTitle || item.courseSlug}
+                                </a>
+                              ) : (
+                                item.courseTitle || '—'
+                              )}
+                            </p>
+                            {item.notes && (
+                              <p className="text-[13px] text-navy mt-2 leading-relaxed">{item.notes}</p>
+                            )}
+                            <p className="text-[11px] text-muted mt-2 tabular-nums">
+                              {item.createdAt
+                                ? new Date(item.createdAt).toLocaleString('ar-DZ')
+                                : ''}
+                            </p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {(
+                                [
+                                  ['new', 'جديدة'],
+                                  ['confirmed', 'مؤكدة'],
+                                  ['waitlist', 'انتظار'],
+                                  ['canceled', 'ملغاة'],
+                                ] as const
+                              ).map(([status, label]) => (
+                                <Button
+                                  key={status}
+                                  variant={item.status === status ? 'gold' : 'outline'}
+                                  size="sm"
+                                  onClick={async () => {
+                                    if (item.status === status) return
+                                    await adminApi.updateCourseRegistrationStatus(item.id, status)
+                                    reloadCourseRegs()
+                                    reloadCourses()
+                                  }}
+                                >
+                                  {label}
+                                </Button>
+                              ))}
+                              <Button
+                                variant="soft"
+                                size="sm"
+                                onClick={async () => {
+                                  if (!confirmDelete(item.name)) return
+                                  await adminApi.deleteCourseRegistration(item.id)
+                                  reloadCourseRegs()
+                                  reloadCourses()
+                                }}
+                              >
+                                حذف
+                              </Button>
+                            </div>
+                          </div>
+                          <Badge
+                            variant={
+                              item.status === 'new'
+                                ? 'rose'
+                                : item.status === 'confirmed'
+                                  ? 'gold'
+                                  : 'soft'
+                            }
+                          >
+                            {item.status === 'new'
+                              ? 'جديدة'
+                              : item.status === 'confirmed'
+                                ? 'مؤكدة'
+                                : item.status === 'waitlist'
+                                  ? 'انتظار'
+                                  : 'ملغاة'}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                    {courseRegList.length === 0 && (
+                      <EmptyState
+                        title="لا توجد تسجيلات بعد"
+                        hint="ستظهر هنا طلبات التسجيل من صفحات الدورات."
+                      />
+                    )}
+                    <AdminPagination
+                      meta={courseRegsMeta}
+                      page={courseRegsPage}
+                      onPageChange={setCourseRegsPage}
+                      itemLabel="تسجيل"
                     />
                   </Panel>
                 </div>

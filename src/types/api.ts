@@ -207,6 +207,45 @@ export type Announcement = {
   isPublished?: boolean
 }
 
+export type CourseAnnouncement = {
+  id: string
+  slug: string
+  title: string
+  summary?: string | null
+  description?: string | null
+  trainer?: string | null
+  duration?: string | null
+  mode?: string | null
+  location?: string | null
+  startDate?: string | null
+  endDate?: string | null
+  price?: string | null
+  memberPrice?: string | null
+  image?: string | null
+  capacity?: number | null
+  field?: string | null
+  registrationOpen?: boolean
+  sortOrder?: number
+  registrationCount?: number | null
+  isPublished?: boolean
+  createdAt?: string
+}
+
+export type CourseRegistration = {
+  id: string
+  courseId: string
+  courseTitle?: string | null
+  courseSlug?: string | null
+  name: string
+  email: string
+  phone?: string | null
+  notes?: string | null
+  status: 'new' | 'confirmed' | 'waitlist' | 'canceled'
+  adminNotes?: string | null
+  userId?: string | null
+  createdAt: string
+}
+
 export type PartnershipInquiry = {
   id: string
   name: string

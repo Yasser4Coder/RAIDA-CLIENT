@@ -11,6 +11,8 @@ export type AdminField = {
   required?: boolean
   options?: { value: string; label: string }[]
   hint?: string
+  /** For image fields — e.g. "4 / 5" = Instagram feed post (1080×1350). */
+  aspectRatio?: string
 }
 
 type Values = Record<string, unknown>
@@ -134,6 +136,8 @@ export default function AdminEditor({
                   label={field.label}
                   value={String(values[field.name] || '') || null}
                   required={field.required}
+                  aspectRatio={field.aspectRatio}
+                  hint={field.hint}
                   onChange={(url) => setValues((prev) => ({ ...prev, [field.name]: url }))}
                 />
               ) : (
@@ -174,7 +178,9 @@ export default function AdminEditor({
                   )}
                 </>
               )}
-              {field.hint && <p className="text-[11px] text-muted mt-1.5">{field.hint}</p>}
+              {field.hint && field.type !== 'image' && (
+                <p className="text-[11px] text-muted mt-1.5">{field.hint}</p>
+              )}
             </div>
           ))}
 
