@@ -23,7 +23,8 @@ export function absoluteUrl(path = '/'): string {
   return `${base}${normalized}`
 }
 
-export function absoluteImage(path?: string | null, fallback = '/raida-icon.png'): string {
+export function absoluteImage(path?: string | null, fallback = '/media/share.jpg'): string {
+  if (path?.startsWith('/media/')) return absoluteUrl(path)
   const resolved = safeImageSrc(path, '')
   if (resolved) return resolved
   return absoluteUrl(fallback)
@@ -59,7 +60,7 @@ export const routeSeo = {
   members: {
     title: `دليل الأعضاء | ${SITE_NAME}`,
     description:
-      'اكتشفي رائدات الأعمال والخبراء في دليل RAIDA — تواصلي، تعاوني، وابنِي شبكة مهنية قوية.',
+      'اكتشفي رائدات الأعمال والخبراء في دليل RAIDA — تواصلي، تعاوني، وابني شبكة مهنية قوية.',
     path: '/members',
     keywords: ['دليل الأعضاء', 'رائدات أعمال', 'RAIDA', 'شبكة نسائية'],
   },
@@ -114,9 +115,9 @@ export const routeSeo = {
   programs: {
     title: `برامج رائدة | ${SITE_NAME}`,
     description:
-      'برامج تدريبية سنوية ومتخصصة لرائدات الأعمال — حضوري وأونلاين، مع 4 دورات مجانية للأعضاء سنويًا.',
+      'برامج تدريبية سنوية ومتخصصة لرائدات الأعمال — حضوريًا وعن بُعد، مع 4 دورات مجانية للأعضاء سنويًا.',
     path: '/programs',
-    keywords: ['برامج تدريبية', 'دورات', 'حضوري', 'أونلاين', 'أكاديمية رائدة'],
+    keywords: ['برامج تدريبية', 'دورات', 'حضوري', 'أكاديمية رائدة'],
   },
   services: {
     title: `اطلبي خدمة | ${SITE_NAME}`,
@@ -126,7 +127,7 @@ export const routeSeo = {
     keywords: ['اطلبي خدمة', 'خدمات', 'خبراء', 'RAIDA'],
   },
   academies: {
-    title: `أكاديميات ومراكز تدريب تستحق الاكتشاف | ${SITE_NAME}`,
+    title: `الأكاديميات ومراكز التدريب | ${SITE_NAME}`,
     description:
       'اكتشفي أكاديميات ومراكز تدريب رائدة — كوتشينق، إدارة مشاريع، وبرامج مهنية داخل مجتمع رائدة.',
     path: '/academies',
@@ -135,7 +136,7 @@ export const routeSeo = {
   sosStore: {
     title: `SOS Store | ${SITE_NAME}`,
     description:
-      'بِعي منتجاتكِ على SOS Store ضمن منظومة SOS Group — تجربة مجانية 30 يومًا، لوحة تحكم، ومراجعة جودة قبل النشر.',
+      'بيعي منتجاتكِ على SOS Store ضمن منظومة SOS Group — تجربة مجانية 30 يومًا، لوحة تحكم، ومراجعة جودة قبل النشر.',
     path: '/sos-store',
     keywords: ['SOS Store', 'متجر إلكتروني', 'انضم كبائع', 'SOS GROUP', 'RAIDA'],
   },
@@ -154,7 +155,7 @@ export const routeSeo = {
   consultations: {
     title: `الاستشارات | ${SITE_NAME}`,
     description:
-      'اطلبي استشارة من إدارة رائدة أو خبيرة معتمدة — المجال، النوع، الوقت، Online أو حضوري.',
+      'اطلبي استشارة من إدارة رائدة أو خبيرة معتمدة — المجال، النوع، الوقت، عن بُعد أو حضوريًا.',
     path: '/consultations',
     keywords: ['استشارات', 'خبيرات رائدة', 'RAIDA'],
   },
@@ -175,6 +176,16 @@ export const routeSeo = {
     description: 'كل شهر نسلّط الضوء على عضوة وإنجازاتها ومشروعها داخل مجتمع رائدة.',
     path: '/member-of-month',
     keywords: ['رائدة الشهر', 'قصة نجاح', 'RAIDA'],
+  },
+  privacy: {
+    title: `سياسة الخصوصية | ${SITE_NAME}`,
+    description: 'ما البيانات التي تجمعها نماذج رائدة، ولماذا، وكيف تطلبين تعديلها أو حذفها.',
+    path: '/privacy',
+  },
+  terms: {
+    title: `شروط الاستخدام | ${SITE_NAME}`,
+    description: 'قواعد استخدام منصّة رائدة: الحساب المجاني، العضويات السنوية، الطلبات والتسجيلات.',
+    path: '/terms',
   },
   dashboard: {
     title: `لوحة التحكم | ${SITE_NAME}`,

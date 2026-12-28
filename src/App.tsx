@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import ScrollToTop from './components/seo/ScrollToTop'
@@ -25,16 +26,20 @@ import MembershipPlanPage from './pages/MembershipPlanPage'
 import BenefitsPage from './pages/BenefitsPage'
 import ProjectCheckPage from './pages/ProjectCheckPage'
 import MemberOfMonthPage from './pages/MemberOfMonthPage'
-import DashboardPage from './pages/DashboardPage'
-import AdminDashboardPage from './pages/AdminDashboardPage'
+import { PrivacyPage, TermsPage } from './pages/LegalPages'
+import NotFoundPage from './pages/NotFoundPage'
 import VerifyEmailPage, { ForgotPasswordPage, ResetPasswordPage } from './pages/AuthMailPages'
+
+// Visitors never download the signed-in screens.
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'))
 
 export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
       <Routes>
-        <Route path="admin" element={<AdminDashboardPage />} />
+        <Route path="admin" element={<Suspense fallback={null}><AdminDashboardPage /></Suspense>} />
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="about" element={<AboutPage />} />
@@ -60,10 +65,13 @@ export default function App() {
           <Route path="benefits" element={<BenefitsPage />} />
           <Route path="project-check" element={<ProjectCheckPage />} />
           <Route path="member-of-month" element={<MemberOfMonthPage />} />
-          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="dashboard" element={<Suspense fallback={<div className="min-h-screen" />}><DashboardPage /></Suspense>} />
           <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="forgot-password" element={<ForgotPasswordPage />} />
           <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="terms" element={<TermsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

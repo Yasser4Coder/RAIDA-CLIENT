@@ -23,7 +23,7 @@ export const CONSULTATION_TYPES = [
 ] as const
 
 export const CONSULTATION_MODES = [
-  { value: 'online', label: 'Online' },
+  { value: 'online', label: 'عن بُعد' },
   { value: 'in_person', label: 'حضوري' },
 ] as const
 

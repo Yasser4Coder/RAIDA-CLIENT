@@ -1,15 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import Button from './Button'
+import { AreaField, SelectField, Sent, TextField } from '../register/Form'
 import { useAuth } from '../../context/AuthContext'
 import { publicApi } from '../../lib/catalog'
 import { serviceDomains } from '../../data/platformContent'
 
-const fieldClass =
-  'w-full h-11 px-3 rounded-[12px] border border-separator bg-ivory text-sm text-navy focus:outline-none focus:border-rose/40 focus:ring-2 focus:ring-rose/15'
-
-const allServices = serviceDomains.flatMap((d) =>
-  d.items.map((item) => ({ domain: d.title, item })),
-)
+const allServices = serviceDomains.flatMap((d) => d.items.map((item) => ({ domain: d.title, item })))
 
 type Props = {
   presetService?: string
@@ -18,10 +14,16 @@ type Props = {
 
 export default function ServiceRequestForm({ presetService = '', onSent }: Props) {
   const { user, profile } = useAuth()
-  const [name, setName] = useState(profile?.name || '')
-  const [email, setEmail] = useState(user?.email || '')
-  const [phone, setPhone] = useState(profile?.phone || '')
-  const [service, setService] = useState(presetService)
+  const [nameInput, setName] = useState<string | null>(null)
+  const [emailInput, setEmail] = useState<string | null>(null)
+  const [phoneInput, setPhone] = useState<string | null>(null)
+  const name = nameInput ?? profile?.name ?? ''
+  const email = emailInput ?? user?.email ?? ''
+  const phone = phoneInput ?? profile?.phone ?? ''
+  const [picked, setPicked] = useState({ preset: presetService, value: presetService })
+  // A new choice on the page replaces the selected service, without clearing the rest.
+  if (picked.preset !== presetService) setPicked({ preset: presetService, value: presetService })
+  const service = picked.value
   const [budget, setBudget] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -55,7 +57,7 @@ export default function ServiceRequestForm({ presetService = '', onSent }: Props
       setMessage('')
       onSent?.()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر إرسال الطلب')
+      setError(err instanceof Error ? err.message : 'تعذّر إرسال الطلب')
     } finally {
       setSubmitting(false)
     }
@@ -63,86 +65,38 @@ export default function ServiceRequestForm({ presetService = '', onSent }: Props
 
   if (done) {
     return (
-      <div className="rounded-[16px] bg-navy/[0.03] ring-1 ring-navy/8 p-5 text-center sm:text-right">
-        <p className="font-extrabold text-navy text-lg">تم استلام طلب الخدمة</p>
-        <p className="mt-2 text-sm text-muted leading-relaxed">
-          ستراجع إدارة رائدة طلبكِ وتوجّهكِ إلى الخبيرة المناسبة. ستظهر المتابعة في صندوق استشاراتكِ إن
-          كنتِ مسجّلة.
-        </p>
-      </div>
+      <Sent title="تم استلام طلبكِ">
+        <p>تراجع إدارة رائدة الطلب وتوجّهكِ إلى الخبيرة المناسبة. وتظهر المتابعة في صندوق استشاراتكِ إن كنتِ مسجّلة.</p>
+      </Sent>
     )
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-[11px] font-semibold text-muted mb-1.5">الاسم</label>
-          <input required value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} />
-        </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-muted mb-1.5">البريد</label>
-          <input
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={fieldClass}
-          />
-        </div>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+      <SelectField
+        label="الخدمة المطلوبة"
+        required
+        value={service}
+        onChange={(e) => setPicked({ preset: presetService, value: e.target.value })}
+      >
+        <option value="">اختاري الخدمة</option>
+        {serviceDomains.map((domain) => (
+          <optgroup key={domain.key} label={domain.title}>
+            {domain.items.map((item) => <option key={item}>{item}</option>)}
+          </optgroup>
+        ))}
+      </SelectField>
+      <AreaField label="ما الذي تحتاجينه، ومتى؟" required minLength={10} value={message} onChange={(e) => setMessage(e.target.value)} />
+      <TextField label="الميزانية التقديرية" optional value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="مثال: من 30,000 إلى 50,000 دج" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="الاسم" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField label="البريد الإلكتروني" required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
-      <div>
-        <label className="block text-[11px] font-semibold text-muted mb-1.5">الهاتف</label>
-        <input
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          className={fieldClass}
-          placeholder="اختياري"
-        />
-      </div>
-      <div>
-        <label className="block text-[11px] font-semibold text-muted mb-1.5">الخدمة المطلوبة</label>
-        <select required value={service} onChange={(e) => setService(e.target.value)} className={fieldClass}>
-          <option value="">اختاري الخدمة</option>
-          {serviceDomains.map((domain) => (
-            <optgroup key={domain.key} label={domain.title}>
-              {domain.items.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="block text-[11px] font-semibold text-muted mb-1.5">الميزانية التقديرية</label>
-        <input
-          value={budget}
-          onChange={(e) => setBudget(e.target.value)}
-          className={fieldClass}
-          placeholder="مثال: 30,000 – 50,000 دج"
-        />
-      </div>
-      <div>
-        <label className="block text-[11px] font-semibold text-muted mb-1.5">تفاصيل الاحتياج</label>
-        <textarea
-          required
-          minLength={10}
-          rows={4}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          className="w-full px-3 py-3 rounded-[12px] border border-separator bg-ivory text-sm resize-none focus:outline-none focus:border-rose/40"
-          placeholder="ما الذي تحتاجينه بالضبط؟ الموعد المرغوب؟"
-        />
-      </div>
-      <p className="text-[11px] text-muted leading-relaxed">
-        عند إتمام الخدمة عبر المنصة، تُطبَّق عمولة رائدة وفق سياسة المنصة.
-      </p>
-      {error && <p className="text-sm text-rose">{error}</p>}
-      <Button type="submit" variant="gold" size="md" className="w-full" disabled={submitting}>
-        {submitting ? 'جاري الإرسال...' : 'أرسلي طلب الخدمة'}
+      <TextField label="الهاتف" optional type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <p className="text-[15px] text-muted">إرسال الطلب مجاني. عند إتمام الخدمة عبر المنصة تُطبَّق عمولة رائدة وفق سياستها.</p>
+      {error && <p role="alert" className="f-error">{error}</p>}
+      <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+        {submitting ? 'جارٍ الإرسال' : 'أرسلي الطلب'}
       </Button>
     </form>
   )

@@ -16,20 +16,21 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   rel?: string
 }
 
+/** On light: primary (navy) or outline. On navy: gold or glass. */
 const variants: Record<Variant, string> = {
-  primary: 'bg-navy text-white shadow-sm edge-highlight hover:bg-navy-light',
-  secondary: 'bg-rose text-navy shadow-sm hover:bg-rose-light',
-  gold: 'bg-gold text-navy font-semibold shadow-sm edge-highlight hover:bg-gold-light',
-  soft: 'bg-rose-soft text-navy border border-rose/25 hover:bg-blush',
-  outline: 'bg-transparent text-navy border border-navy/12 hover:bg-white hover:border-navy/20',
-  ghost: 'bg-transparent text-navy hover:bg-blush/80',
-  glass: 'material-ultra-thin text-navy border border-white/40 shadow-sm hover:bg-white/70',
+  primary: 'bg-navy text-ivory hover:bg-navy-soft',
+  secondary: 'bg-transparent text-navy border border-navy hover:bg-navy hover:text-ivory',
+  gold: 'bg-gold text-navy hover:bg-gold-light',
+  soft: 'bg-sand text-navy hover:bg-navy/10',
+  outline: 'bg-transparent text-navy border border-navy hover:bg-navy hover:text-ivory',
+  ghost: 'bg-transparent text-navy hover:bg-navy/6',
+  glass: 'bg-transparent text-ivory border border-ivory/60 hover:bg-ivory hover:text-navy',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-4 text-sm rounded-[12px] gap-1.5',
-  md: 'h-11 px-5 text-[15px] rounded-[14px] gap-2',
-  lg: 'h-[52px] px-7 text-base rounded-[16px] gap-2.5',
+  sm: 'min-h-11 px-4 text-[15px] gap-1.5',
+  md: 'min-h-12 px-5 text-base gap-2',
+  lg: 'min-h-[52px] px-7 text-base gap-2.5',
 }
 
 export default function Button({
@@ -44,7 +45,7 @@ export default function Button({
   rel,
   ...props
 }: ButtonProps) {
-  const classes = `inline-flex items-center justify-center font-medium select-none cursor-pointer pressable ${variants[variant]} ${sizes[size]} ${className}`
+  const classes = `inline-flex items-center justify-center rounded-[6px] text-center font-semibold leading-snug select-none cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${sizes[size]} ${className}`
 
   if (to) {
     return (

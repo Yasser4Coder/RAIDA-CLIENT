@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
-import { ClipboardCheck, ChevronLeft, Check } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Button from '../components/ui/Button'
-import SeoHead from '../components/seo/SeoHead'
-import { breadcrumbJsonLd } from '../lib/seo'
+import PageSeo from '../components/seo/PageSeo'
 
 const questions = [
   {
@@ -17,7 +16,7 @@ const questions = [
   },
   {
     id: 'offer',
-    text: 'هل لديكِ عرض واضح للمنتج/الخدمة والسعر؟',
+    text: 'هل لديكِ عرض واضح للمنتج أو الخدمة والسعر؟',
     weight: 1,
   },
   {
@@ -37,7 +36,7 @@ const questions = [
   },
   {
     id: 'digital',
-    text: 'هل حضوركِ الرقمي (موقع/متجر/سوشيال) جاهز للبيع؟',
+    text: 'هل حضوركِ الرقمي (موقع أو متجر أو حسابات) جاهز للبيع؟',
     weight: 1,
   },
   {
@@ -61,7 +60,6 @@ export default function ProjectCheckPage() {
   const [done, setDone] = useState(false)
 
   const current = questions[step]
-  const progress = Math.round((Object.keys(answers).length / questions.length) * 100)
 
   const result = useMemo(() => {
     if (!done) return null
@@ -86,15 +84,15 @@ export default function ProjectCheckPage() {
     ]
     if (pct >= 70) {
       level = 'جاهزية عالية'
-      next = 'ركّزي على النمو: عضوية مهنية، فرص، ومتجر SOS Store.'
+      next = 'ركّزي على الظهور والبيع: عضوية مهنية، ثم الفرص ومتجر SOS Store.'
       links = [
-        { to: '/membership', label: 'العضوية المهنية' },
+        { to: '/membership', label: 'تعرّفي على العضوية' },
         { to: '/opportunities', label: 'الفرص' },
         { to: '/sos-store', label: 'SOS Store' },
       ]
     } else if (pct >= 40) {
       level = 'قيد البناء'
-      next = 'طوّري نقاط الضعف عبر خدمة متخصصة أو مسار تدريبي، ثم ارتقي للعضوية.'
+      next = 'طوّري نقاط الضعف عبر خدمة متخصصة أو مسار تدريبي، ثم اطلبي العضوية.'
       links = [
         { to: '/services', label: 'اطلبي خدمة' },
         { to: '/programs', label: 'البرامج' },
@@ -105,7 +103,15 @@ export default function ProjectCheckPage() {
     return { pct, level, next, gaps, links }
   }, [answers, done])
 
+  // Move focus with the question so keyboard and screen-reader users follow along.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const moved = useRef(false)
+  useEffect(() => {
+    if (moved.current) headingRef.current?.focus({ preventScroll: true })
+  }, [step, done])
+
   const selectAnswer = (value: Answer) => {
+    moved.current = true
     const nextAnswers = { ...answers, [current.id]: value }
     setAnswers(nextAnswers)
     if (step < questions.length - 1) {
@@ -116,111 +122,60 @@ export default function ProjectCheckPage() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory">
-      <SeoHead
-        title={`اختبري مشروعك | رائدة`}
-        description="أداة مجانية لتقييم جاهزية مشروعكِ والحصول على الخطوة التالية المقترحة."
-        path="/project-check"
-        keywords={['اختبار مشروع', 'جاهزية', 'رائدة']}
-        jsonLd={breadcrumbJsonLd([
-          { name: 'الرئيسية', path: '/' },
-          { name: 'اختبري مشروعك', path: '/project-check' },
-        ])}
-      />
+    <>
+      <PageSeo page="projectCheck" crumb="اختبري مشروعكِ" />
+      <div className="wrap page-top pb-20 lg:pb-32">
+        <div className="mx-auto max-w-2xl text-center">
+          <h1 className={done ? 'h3' : 'h1'}>أين يقف مشروعكِ اليوم؟</h1>
+          {!done && step === 0 && (
+            <p className="lead mt-4 text-muted">ثمانية أسئلة قصيرة، ثم نتيجة وخطوة واحدة مقترحة. مجاني ومن دون حساب.</p>
+          )}
 
-      <section className="relative isolate overflow-hidden pt-28 pb-10">
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-rose-soft/90 via-ivory to-ivory" />
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3.5 py-1.5 text-[12px] font-semibold text-navy ring-1 ring-gold/30 mb-4">
-            <ClipboardCheck className="w-3.5 h-3.5 text-gold-dark" />
-            مجاني · تفاعلي
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-navy tracking-tight">
-            اختبري مشروعكِ
-          </h1>
-          <p className="mt-3 text-muted text-lg leading-relaxed">
-            أجيبي عن أسئلة قصيرة، واحصلي على مستوى الجاهزية والخطوة التالية المقترحة.
-          </p>
-        </div>
-      </section>
-
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 pb-20">
-        {!done ? (
-          <div className="rounded-[24px] bg-white hairline shadow-sm p-6 sm:p-8">
-            <div className="flex items-center justify-between text-[12px] text-muted mb-3">
-              <span>
-                سؤال {step + 1} من {questions.length}
-              </span>
-              <span className="tabular-nums font-semibold text-navy">{progress}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-ivory overflow-hidden ring-1 ring-navy/5 mb-8">
-              <div
-                className="h-full rounded-full bg-gold transition-all duration-300"
-                style={{ width: `${((step + (answers[current.id] !== undefined ? 1 : 0)) / questions.length) * 100}%` }}
-              />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-navy leading-snug">{current.text}</h2>
-            <div className="mt-8 grid gap-2">
-              {([2, 1, 0] as Answer[]).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => selectAnswer(value)}
-                  className="h-12 rounded-[14px] bg-ivory hover:bg-blush/60 ring-1 ring-navy/8 text-navy font-semibold pressable"
-                >
-                  {answerLabels[value]}
-                </button>
-              ))}
-            </div>
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={() => setStep(step - 1)}
-                className="mt-5 text-[13px] font-semibold text-muted hover:text-navy"
-              >
-                السؤال السابق
-              </button>
-            )}
-          </div>
-        ) : (
-          result && (
-            <div className="space-y-5">
-              <div className="rounded-[24px] bg-navy text-white p-7 sm:p-9 ring-1 ring-gold/20">
-                <p className="text-[11px] font-semibold tracking-[0.16em] text-gold/80 uppercase">
-                  نتيجتكِ
-                </p>
-                <p className="mt-3 text-5xl font-extrabold text-gold tabular-nums">{result.pct}%</p>
-                <h2 className="mt-2 text-2xl font-extrabold">{result.level}</h2>
-                <p className="mt-3 text-white/70 leading-relaxed">{result.next}</p>
+          {!done ? (
+            <div className="mt-10">
+              <p className="text-[15px] text-muted">السؤال {step + 1} من {questions.length}</p>
+              <div className="mt-3 h-1 bg-line" aria-hidden>
+                <div className="h-full bg-navy" style={{ width: `${((step + 1) / questions.length) * 100}%` }} />
               </div>
-
-              {result.gaps.length > 0 && (
-                <div className="rounded-[20px] bg-white hairline p-6">
-                  <h3 className="font-extrabold text-navy">نقاط للتحسين</h3>
-                  <ul className="mt-4 space-y-2">
-                    {result.gaps.map((g) => (
-                      <li key={g} className="flex gap-2 text-sm text-muted">
-                        <Check className="w-4 h-4 text-gold-dark shrink-0 mt-0.5" />
-                        {g}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              <h2 ref={headingRef} tabIndex={-1} className="h2 mt-10 outline-none!">{current.text}</h2>
+              <div className="mt-8 grid gap-3 sm:grid-cols-3">
+                {([2, 1, 0] as Answer[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={answers[current.id] === value}
+                    onClick={() => selectAnswer(value)}
+                    className={`min-h-16 rounded-[6px] border text-lg font-semibold transition-colors duration-150 ${
+                      answers[current.id] === value ? 'border-rose bg-rose' : 'border-navy/45 bg-white hover:border-navy'
+                    }`}
+                  >
+                    {answerLabels[value]}
+                  </button>
+                ))}
+              </div>
+              {step > 0 && (
+                <button type="button" className="tlink mt-6 text-muted" onClick={() => setStep(step - 1)}>السؤال السابق</button>
               )}
-
-              <div className="rounded-[20px] bg-white hairline p-6">
-                <h3 className="font-extrabold text-navy mb-4">الخطوة التالية المقترحة</h3>
-                <div className="flex flex-col sm:flex-row flex-wrap gap-2">
-                  {result.links.map((l) => (
-                    <Button key={l.to} to={l.to} variant={l === result.links[0] ? 'gold' : 'outline'} size="md">
-                      {l.label}
-                      <ChevronLeft className="w-4 h-4 opacity-70" />
-                    </Button>
-                  ))}
-                </div>
+            </div>
+          ) : (
+            result && (
+              <div className="mt-8">
+                <h2 ref={headingRef} tabIndex={-1} className="h1 outline-none!">{result.level}</h2>
+                <p className="num mt-3"><bdi>{result.pct}%</bdi></p>
+                <p className="lead mt-5">{result.next}</p>
+                <Button to={result.links[0].to} size="lg" className="mt-8">{result.links[0].label}</Button>
+                <p className="mt-4 flex flex-wrap justify-center gap-x-6">
+                  {result.links.slice(1).map((l) => <Link key={l.to} to={l.to} className="tlink">{l.label}</Link>)}
+                </p>
+                {result.gaps.length > 0 && (
+                  <section className="mt-12 text-right">
+                    <h3 className="h3 mb-3">نقاط تستحق العمل عليها</h3>
+                    <ul className="rows">{result.gaps.map((g) => <li key={g} className="py-3">{g}؟</li>)}</ul>
+                  </section>
+                )}
                 <button
                   type="button"
-                  className="mt-5 text-[13px] font-semibold text-muted hover:text-navy"
+                  className="tlink mt-8 text-muted"
                   onClick={() => {
                     setDone(false)
                     setStep(0)
@@ -230,10 +185,10 @@ export default function ProjectCheckPage() {
                   أعيدي الاختبار
                 </button>
               </div>
-            </div>
-          )
-        )}
+            )
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }

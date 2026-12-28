@@ -1,34 +1,33 @@
-export function LoadingBlock({ label = 'جاري التحميل...' }: { label?: string }) {
+import type { ReactNode } from 'react'
+import Button from './Button'
+
+export function LoadingBlock({ label = 'جارٍ التحميل' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center py-16 text-sm text-muted">
-      <div className="flex items-center gap-3 rounded-[16px] bg-white px-5 py-3 hairline shadow-xs">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-rose border-t-transparent" />
-        {label}
-      </div>
+    <div role="status" className="py-16 text-base text-muted">
+      <p className="border-t border-line pt-6">{label}…</p>
     </div>
   )
 }
 
-export function ErrorBlock({
-  message,
-  onRetry,
-}: {
-  message: string
-  onRetry?: () => void
-}) {
+export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-16 text-center px-4">
-      <p className="text-sm text-muted max-w-md">{message}</p>
-      <p className="text-xs text-muted/80">تعذر تحميل المحتوى. أعيدي المحاولة بعد قليل.</p>
+    <div role="alert" className="border-t border-line py-10">
+      <p className="text-lg font-semibold text-navy">تعذّر تحميل المحتوى</p>
+      <p className="mt-1 max-w-md text-base text-muted">{message}</p>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white pressable-soft"
-        >
-          إعادة المحاولة
-        </button>
+        <Button variant="outline" className="mt-5" onClick={onRetry}>
+          أعيدي المحاولة
+        </Button>
       ) : null}
+    </div>
+  )
+}
+
+export function EmptyBlock({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="border-y border-line py-10">
+      <p className="h3">{title}</p>
+      {children && <div className="mt-2 max-w-xl text-muted">{children}</div>}
     </div>
   )
 }

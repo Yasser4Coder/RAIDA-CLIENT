@@ -1,23 +1,22 @@
 import { useState } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
-import { Calendar, MapPin, Clock, ArrowRight, Users, Ticket, ExternalLink } from 'lucide-react'
-import Badge from '../components/ui/Badge'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/ui/Button'
-import { LoadingBlock, ErrorBlock } from '../components/ui/StateBlocks'
+import { ErrorBlock, LoadingBlock } from '../components/ui/StateBlocks'
+import SafeImg from '../components/ui/SafeImg'
+import SeoHead from '../components/seo/SeoHead'
+import { Facts } from '../components/register/Page'
+import { Sent } from '../components/register/Form'
+import { Poster } from '../components/register/Entries'
+import { linkify } from '../components/register/linkify'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { useAuth } from '../context/AuthContext'
 import { catalogApi, meApi } from '../lib/catalog'
 import { ApiClientError } from '../lib/api'
 import { asArray } from '../lib/normalize'
-import SeoHead from '../components/seo/SeoHead'
-import SafeImg from '../components/ui/SafeImg'
-import { absoluteImage, absoluteUrl, breadcrumbJsonLd } from '../lib/seo'
 import { canAccessAdminPanel } from '../lib/plans'
-
-const imageFallback =
-  'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&h=500&fit=crop'
-const speakerFallback =
-  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&h=200&fit=crop'
+import { countLabel, eventDate, firstSentence, formatDate, formatTime, isPast, nouns, plainText, priceLevels } from '../lib/format'
+import { absoluteImage, absoluteUrl, breadcrumbJsonLd } from '../lib/seo'
+import type { EventItem, EventSpeaker } from '../types/api'
 
 export default function EventDetailPage() {
   const { id } = useParams()
@@ -26,247 +25,185 @@ export default function EventDetailPage() {
   const [registering, setRegistering] = useState(false)
   const [registerError, setRegisterError] = useState<string | null>(null)
   const [registered, setRegistered] = useState(false)
+  const { data: event, loading, error, reload } = useAsyncData(() => catalogApi.event(id!), [id])
 
-  const {
-    data: event,
-    loading,
-    error,
-    reload,
-  } = useAsyncData(() => catalogApi.event(id!), [id])
-
-  if (loading) {
+  if (loading || error || !event) {
     return (
-      <div className="pt-20 min-h-screen bg-ivory">
-        <SeoHead title="جاري التحميل…" path={`/events/${id || ''}`} noindex />
-        <LoadingBlock />
+      <div className="wrap page-top min-h-[70vh]">
+        <SeoHead title={loading ? 'جارٍ التحميل' : 'الفعالية غير موجودة'} path={`/events/${id || ''}`} noindex />
+        {loading ? <LoadingBlock /> : <ErrorBlock message={error || 'هذه الفعالية غير موجودة'} onRetry={reload} />}
       </div>
     )
   }
 
-  if (error || !event) {
-    return (
-      <div className="pt-20 min-h-screen bg-ivory">
-        <SeoHead title="الفعالية غير موجودة" path={`/events/${id || ''}`} noindex />
-        <ErrorBlock message={error || 'الفعالية غير موجودة'} onRetry={reload} />
-      </div>
-    )
-  }
-
-  const image = event.image
-  const agenda = asArray(event.agenda)
-  const speakers = asArray(event.speakers)
-  const sponsors = asArray(event.sponsors)
-  const description =
-    event.description?.slice(0, 160) ||
-    `${event.title} — ${event.date} · ${event.location}`
+  const date = eventDate(event)
+  const past = isPast(date)
+  const title = plainText(event.title)
+  const place = plainText(event.location)
+  const agenda = asArray<EventItem['agenda'][number]>(event.agenda)
+  const speakers = asArray<EventSpeaker>(event.speakers)
+  const sponsors = asArray<string>(event.sponsors)
+  const prices = priceLevels(event.price)
+  const numericPrice = prices[0]?.replace(/[^\d]/g, '')
+  const description = firstSentence(event.description || '', 160) || [title, event.date, place].join('، ')
 
   const handleRegister = async () => {
-    if (!user) {
-      navigate('/dashboard')
-      return
-    }
-    if (canAccessAdminPanel(user.role)) {
-      navigate('/admin')
-      return
-    }
-    if (user.hasAccess === false) {
-      navigate('/membership')
-      return
-    }
-
+    if (!user) return navigate('/dashboard')
+    if (canAccessAdminPanel(user.role)) return navigate('/admin')
+    if (user.hasAccess === false) return navigate('/membership')
     setRegistering(true)
     setRegisterError(null)
     try {
       await meApi.registerEvent(event.id)
       setRegistered(true)
     } catch (err) {
-      if (err instanceof ApiClientError && err.status === 409) {
-        setRegistered(true)
-        return
-      }
-      setRegisterError(err instanceof Error ? err.message : 'تعذر التسجيل')
+      if (err instanceof ApiClientError && err.status === 409) setRegistered(true)
+      else setRegisterError(err instanceof Error ? err.message : 'تعذّر التسجيل')
     } finally {
       setRegistering(false)
     }
   }
 
   return (
-    <div className="pt-20 pb-16 min-h-screen bg-ivory">
+    <article>
       <SeoHead
-        title={event.title}
+        title={title}
         description={description}
         path={`/events/${event.id}`}
-        image={image}
+        image={event.image}
         type="article"
-        keywords={[event.title, event.category, event.location, 'فعالية', 'RAIDA'].filter(Boolean)}
+        keywords={[title, event.category, place, 'فعالية', 'RAIDA'].filter(Boolean)}
         jsonLd={[
           breadcrumbJsonLd([
             { name: 'الرئيسية', path: '/' },
             { name: 'الفعاليات', path: '/events' },
-            { name: event.title, path: `/events/${event.id}` },
+            { name: title, path: `/events/${event.id}` },
           ]),
           {
             '@context': 'https://schema.org',
             '@type': 'Event',
-            name: event.title,
+            name: title,
             description,
-            image: absoluteImage(image, imageFallback),
+            image: absoluteImage(event.image),
             url: absoluteUrl(`/events/${event.id}`),
             eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
             eventStatus: 'https://schema.org/EventScheduled',
             startDate: event.startsAt || undefined,
             location: {
               '@type': 'Place',
-              name: event.location,
-              address: {
-                '@type': 'PostalAddress',
-                addressLocality: event.location,
-                addressCountry: 'DZ',
-              },
+              name: place,
+              address: { '@type': 'PostalAddress', addressLocality: place, addressCountry: 'DZ' },
             },
-            organizer: {
-              '@type': 'Organization',
-              name: 'RAIDA',
-              url: absoluteUrl('/'),
-            },
-            offers: event.price
-              ? {
-                  '@type': 'Offer',
-                  price: event.price.replace(/[^\d.]/g, '') || undefined,
-                  priceCurrency: 'DZD',
-                  availability: 'https://schema.org/InStock',
-                  url: absoluteUrl(`/events/${event.id}`),
-                }
-              : undefined,
+            organizer: { '@type': 'Organization', name: 'RAIDA', url: absoluteUrl('/') },
+            offers:
+              numericPrice && !past
+                ? { '@type': 'Offer', price: numericPrice, priceCurrency: 'DZD', url: absoluteUrl(`/events/${event.id}`) }
+                : undefined,
           },
         ]}
       />
-      <div className="relative h-64 sm:h-80 lg:h-96 overflow-hidden">
-        <SafeImg src={image} fallback={imageFallback} alt={event.title} className="w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/50 to-transparent" />
-        <div className="absolute bottom-0 inset-x-0 p-6 sm:p-10 max-w-7xl mx-auto">
-          <Badge variant="gold">{event.category}</Badge>
-          <h1 className="mt-3 text-2xl sm:text-4xl font-extrabold text-white max-w-2xl leading-snug">
-            {event.title}
-          </h1>
-        </div>
-      </div>
+      <div className="wrap page-top pb-14 lg:pb-24">
+        <Link to="/events" className="tlink mb-6 text-muted">الفعاليات</Link>
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-x-8">
+          <div className="lg:col-span-7">
+            <h1 className="h1">{title}</h1>
+            <Facts
+              className="mt-8"
+              items={[
+                ['التاريخ', date ? formatDate(date) : event.date],
+                ['الوقت', formatTime(event.time)],
+                [
+                  'المكان',
+                  <>
+                    {place}
+                    {!past && place && (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ms-3 underline underline-offset-4"
+                      >
+                        افتحي الخريطة
+                      </a>
+                    )}
+                  </>,
+                ],
+                [
+                  prices.length > 1 ? 'مستويات السعر' : 'السعر',
+                  prices.length > 0 && <span className="flex flex-wrap gap-x-5">{prices.map((p) => <bdi key={p}>{p}</bdi>)}</span>,
+                ],
+                ['السعة', !past && event.capacity ? countLabel(event.capacity, nouns.seat) : null],
+              ]}
+            />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <section className="bg-white rounded-[18px] p-6 sm:p-8 border border-rose/10 shadow-soft">
-              <h2 className="text-xl font-bold text-navy mb-3">عن الفعالية</h2>
-              <p className="text-muted leading-relaxed">{event.description}</p>
-            </section>
+            <div className="mt-8">
+              {past ? (
+                <div className="border-y border-line py-6">
+                  <p className="h3">انتهى هذا اللقاء</p>
+                  <Link to="/events" className="tlink mt-1">اللقاءات القادمة</Link>
+                </div>
+              ) : event.registrationUrl ? (
+                <>
+                  <Button href={event.registrationUrl} size="lg">التسجيل على موقع الفعالية</Button>
+                  <p className="mt-3 text-[15px] text-muted">يُفتح موقع الفعالية في صفحة جديدة، خارج رائدة.</p>
+                </>
+              ) : registered ? (
+                <Sent title="أنتِ مسجّلة في هذا اللقاء"><p>تجدين التفاصيل في لوحة التحكم.</p></Sent>
+              ) : (
+                <>
+                  <Button size="lg" disabled={registering} onClick={() => void handleRegister()}>
+                    {registering ? 'جارٍ الإرسال' : user ? 'سجّلي حضوركِ' : 'ادخلي لتسجيل حضوركِ'}
+                  </Button>
+                  {!user && <p className="mt-3 text-[15px] text-muted">التسجيل من حسابكِ في رائدة. إنشاء الحساب مجاني.</p>}
+                </>
+              )}
+              {registerError && <p role="alert" className="f-error mt-3">{registerError}</p>}
+            </div>
 
+            {event.description && (
+              <section className="mt-12">
+                <h2 className="h2 mb-4">عن اللقاء</h2>
+                <p className="story">{linkify(plainText(event.description))}</p>
+              </section>
+            )}
             {agenda.length > 0 && (
-              <section className="bg-white rounded-[18px] p-6 sm:p-8 border border-rose/10 shadow-soft">
-                <h2 className="text-xl font-bold text-navy mb-5">جدول الأعمال</h2>
-                <div className="space-y-0">
-                  {agenda.map((item, i) => (
-                    <div key={i} className="flex gap-4 pb-6 last:pb-0 relative">
-                      {i < agenda.length - 1 && (
-                        <div className="absolute right-[15px] top-8 bottom-0 w-0.5 bg-rose/20" />
-                      )}
-                      <div className="w-8 h-8 rounded-full bg-rose-soft border-2 border-rose flex items-center justify-center shrink-0 z-10">
-                        <div className="w-2 h-2 rounded-full bg-rose" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-gold-dark">{item.time}</p>
-                        <p className="text-sm font-semibold text-navy mt-0.5">{item.title}</p>
-                      </div>
-                    </div>
+              <section className="mt-12">
+                <h2 className="h2 mb-4">البرنامج</h2>
+                <ol className="rows">
+                  {agenda.map((a) => (
+                    <li key={`${a.time}${a.title}`} className="grid grid-cols-[6.5rem_1fr] gap-4 py-3">
+                      <span className="text-muted">{formatTime(a.time)}</span>
+                      <span>{a.title}</span>
+                    </li>
                   ))}
-                </div>
+                </ol>
               </section>
             )}
-
             {speakers.length > 0 && (
-              <section className="bg-white rounded-[18px] p-6 sm:p-8 border border-rose/10 shadow-soft">
-                <h2 className="flex items-center gap-2 text-xl font-bold text-navy mb-5">
-                  <Users className="w-5 h-5 text-rose" /> المتحدثات
-                </h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  {speakers.map((s, i) => (
-                    <div key={i} className="flex items-center gap-4 p-4 rounded-[14px] bg-rose-soft/40 border border-rose/10">
-                      <SafeImg src={s.image} fallback={speakerFallback} alt={s.name} className="w-14 h-14 rounded-[12px] object-cover" />
-                      <div>
-                        <p className="font-bold text-navy">{s.name}</p>
-                        <p className="text-sm text-muted">{s.title}</p>
-                      </div>
-                    </div>
+              <section className="mt-12">
+                <h2 className="h2 mb-4">المتحدثات والمتحدثون</h2>
+                <ul className="rows">
+                  {speakers.map((s) => (
+                    <li key={s.name} className="flex items-center gap-4 py-4">
+                      <SafeImg src={s.image} alt="" className="h-16 w-16 rounded-[4px] object-cover" />
+                      <span><span className="block font-semibold">{s.name}</span><span className="text-muted">{s.title}</span></span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
             )}
-
             {sponsors.length > 0 && (
-              <section className="bg-white rounded-[18px] p-6 sm:p-8 border border-rose/10 shadow-soft">
-                <h2 className="text-xl font-bold text-navy mb-4">الرعاة</h2>
-                <div className="flex flex-wrap gap-3">
-                  {sponsors.map((s) => (
-                    <div key={s} className="px-5 py-3 rounded-[12px] bg-ivory border border-rose/10 font-semibold text-sm text-navy">
-                      {s}
-                    </div>
-                  ))}
-                </div>
+              <section className="mt-12">
+                <h2 className="h3 mb-2">بدعم من</h2>
+                <p>{sponsors.join('، ')}</p>
               </section>
             )}
           </div>
-
-          <aside className="space-y-6">
-            <div className="bg-white rounded-[18px] p-6 border border-rose/10 shadow-soft sticky top-24">
-              <h3 className="font-bold text-navy mb-4">تفاصيل التسجيل</h3>
-              <div className="space-y-3 text-sm">
-                <p className="flex items-center gap-2.5 text-muted">
-                  <Calendar className="w-4 h-4 text-rose" /> {event.date}
-                </p>
-                <p className="flex items-center gap-2.5 text-muted">
-                  <Clock className="w-4 h-4 text-gold" /> {event.time}
-                </p>
-                <p className="flex items-start gap-2.5 text-muted">
-                  <MapPin className="w-4 h-4 text-rose mt-0.5" /> {event.location}
-                </p>
-                <p className="flex items-center gap-2.5 text-muted">
-                  <Ticket className="w-4 h-4 text-gold" /> {event.price}
-                </p>
-              </div>
-              {event.registrationUrl ? (
-                <Button
-                  href={event.registrationUrl}
-                  variant="gold"
-                  size="lg"
-                  className="w-full mt-6"
-                >
-                  الانتقال إلى منصة التسجيل
-                  <ExternalLink className="w-4 h-4 opacity-80" />
-                </Button>
-              ) : registered ? (
-                <p className="mt-6 text-center text-sm font-semibold text-navy bg-rose-soft/70 rounded-[12px] py-3">
-                  تم تسجيلكِ في هذه الفعالية
-                </p>
-              ) : (
-                <Button
-                  variant="gold"
-                  size="lg"
-                  className="w-full mt-6"
-                  onClick={() => void handleRegister()}
-                  disabled={registering}
-                >
-                  {registering ? 'جاري التسجيل...' : user ? 'التسجيل الآن' : 'ادخلي للتسجيل'}
-                </Button>
-              )}
-              {registerError && <p className="text-center text-xs text-rose mt-3">{registerError}</p>}
-              <p className="text-center text-xs text-muted mt-3">المقاعد محدودة</p>
-            </div>
-
-            <Link to="/events" className="flex items-center gap-2 text-sm font-semibold text-navy hover:text-gold-dark">
-              <ArrowRight className="w-4 h-4" /> كل الفعاليات
-            </Link>
-          </aside>
+          <div className="max-w-lg lg:col-span-5 lg:max-w-none">
+            <div className="lg:sticky lg:top-28"><Poster src={event.image} title={title} eager /></div>
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   )
 }

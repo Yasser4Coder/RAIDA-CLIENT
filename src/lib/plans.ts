@@ -34,3 +34,7 @@ export function canAccessFinance(role?: string | null) {
 export function isStaffRole(role?: string | null) {
   return canAccessAdminPanel(role)
 }
+
+/** A membership request that is not approved yet: the dashboard stays closed. Guests have their own dashboard. */
+export const isAwaitingAccess = (user: { role: string; hasAccess?: boolean }) =>
+  user.role === 'member' && user.hasAccess === false

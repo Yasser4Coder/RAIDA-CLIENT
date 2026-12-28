@@ -1,459 +1,179 @@
-import { useEffect, useMemo, useState } from 'react'
-import { KeyRound, Trash2, X } from 'lucide-react'
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { KeyRound, Trash2 } from 'lucide-react'
 import Button from '../ui/Button'
-import ProfilePreviewEditor, { type ProfilePersistPayload } from '../ui/ProfilePreviewEditor'
-import { confirmDelete } from './AdminEditor'
+import { AreaField, SelectField, TextField } from '../register/Form'
+import { PhotoField, SaveBar, fullUrl, useDraft } from '../dashboard/form'
 import { adminApi } from '../../lib/catalog'
-import { PLAN_LABELS, ROLE_LABELS, MEMBERSHIP_STATUS_LABELS } from '../../lib/plans'
-import { ApiClientError } from '../../lib/api'
-import type { AdminUser, Member } from '../../types/api'
+import { MEMBERSHIP_STATUS_LABELS, PLAN_LABELS, ROLE_LABELS, isStaffRole } from '../../lib/plans'
+import type { AdminUser } from '../../types/api'
+import { useAdmin } from './context'
+import { errorText } from './errors'
+import { canManage } from './rank'
+import { Sheet } from './ui'
 
-const selectClass =
-  'w-full h-10 px-3 rounded-[10px] border border-navy/10 bg-white text-[13px] text-navy focus:outline-none focus:border-gold/50 focus:ring-2 focus:ring-gold/15'
+const draftOf = (u: AdminUser) => ({
+  role: u.role, plan: u.plan || '', membership_status: u.membershipStatus || 'none', is_active: u.isActive !== false,
+  name: u.profile?.name || '', phone: u.profile?.phone || '', title: u.profile?.title || '', specialty: u.profile?.specialty || '',
+  city: u.profile?.city || '', wilaya: u.profile?.wilaya || '', category: u.profile?.category || '', bio: u.profile?.bio || '',
+  website: u.profile?.website || '', instagram: u.profile?.social?.instagram || '', linkedin: u.profile?.social?.linkedin || '',
+  image: u.profile?.image || '', cover: u.profile?.cover || '',
+})
+type Draft = ReturnType<typeof draftOf>
 
-const inputClass =
-  'w-full h-10 px-3 rounded-[10px] border border-navy/10 bg-white text-[13px] text-navy focus:outline-none focus:border-gold/50 focus:ring-2 focus:ring-gold/15'
+const passwordProblem = (v: string, again: string) =>
+  v.length < 10 ? 'كلمة المرور 10 أحرف على الأقل'
+  : !/\p{L}/u.test(v) ? 'أضيفي حرفًا واحدًا على الأقل'
+  : !/[0-9]/.test(v) ? 'أضيفي رقمًا واحدًا على الأقل'
+  : v !== again ? 'كلمتا المرور غير متطابقتين'
+  : null
 
-type AccountDraft = {
-  phone: string
-  wilaya: string
-  category: string
-  role: string
-  plan: string
-  membership_status: string
-  is_active: boolean
-}
-
-function emptyMember(user: AdminUser): Member {
-  return {
-    id: user.profile?.id || user.id,
-    name: user.profile?.name || user.email.split('@')[0] || 'عضوة',
-    title: user.profile?.title || '',
-    specialty: user.profile?.specialty || '',
-    city: user.profile?.city || '',
-    wilaya: user.profile?.wilaya || '',
-    phone: user.profile?.phone || '',
-    category: user.profile?.category || '',
-    services: user.profile?.services || [],
-    image: user.profile?.image || null,
-    cover: user.profile?.cover || null,
-    bio: user.profile?.bio || null,
-    website: user.profile?.website || null,
-    social: user.profile?.social || {},
-    achievements: user.profile?.achievements || [],
-    products: user.profile?.products || [],
-    programs: user.profile?.programs || [],
-    projects: user.profile?.projects || [],
-    isPublic: user.profile?.isPublic,
-  }
-}
-
-function accountFrom(user: AdminUser): AccountDraft {
-  return {
-    phone: user.profile?.phone || '',
-    wilaya: user.profile?.wilaya || '',
-    category: user.profile?.category || '',
-    role: user.role,
-    plan: user.plan || '',
-    membership_status: user.membershipStatus || 'none',
-    is_active: user.isActive !== false,
-  }
-}
-
-export default function AdminMemberProfileEditor({
-  user,
-  financeAllowed,
-  canAssignAdmin,
-  onClose,
-  onSaved,
-  onDeleted,
-}: {
-  user: AdminUser
-  financeAllowed: boolean
-  canAssignAdmin: boolean
-  onClose: () => void
-  onSaved: () => void
-  onDeleted?: () => void
+/** One account: membership first, because that is what staff open it for. */
+export default function AdminMemberProfileEditor({ user, toast, onClose, onSaved }: {
+  user: AdminUser; toast?: ReactNode; onClose: () => void; onSaved: () => void
 }) {
-  const [liveUser, setLiveUser] = useState(user)
-  const [account, setAccount] = useState(() => accountFrom(user))
-  const [accountBaseline, setAccountBaseline] = useState(() => accountFrom(user))
-  const [accountError, setAccountError] = useState<string | null>(null)
-  const [accountSaving, setAccountSaving] = useState(false)
-  const [accountOk, setAccountOk] = useState(false)
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
+  const { me, finance, run, remove } = useAdmin()
+  const [live, setLive] = useState(user)
+  const [unsaved, setUnsaved] = useState(false)
+  const { draft, dirty, set, reset, commit } = useDraft<Draft>(draftOf(live), setUnsaved)
+  const [busy, setBusy] = useState(false)
+  const [uploads, setUploads] = useState(0)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [password, setPassword] = useState({ value: '', again: '' })
   const [passwordError, setPasswordError] = useState<string | null>(null)
-  const [passwordOk, setPasswordOk] = useState(false)
-  const [passwordSaving, setPasswordSaving] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  const onBusy = useCallback((b: boolean) => setUploads((n) => n + (b ? 1 : -1)), [])
 
-  useEffect(() => {
-    setLiveUser(user)
-    const next = accountFrom(user)
-    setAccount(next)
-    setAccountBaseline(next)
-    setAccountError(null)
-    setAccountOk(false)
-    setNewPassword('')
-    setConfirmPassword('')
-    setPasswordError(null)
-    setPasswordOk(false)
-  }, [user])
+  const self = me.id === live.id
+  const editable = self || canManage(me.role, live.role)
+  const staff = isStaffRole(live.role)
+  const guest = draft.role === 'guest'
+  const name = live.profile?.name || live.email
+  const roles = ['guest', 'member', ...(finance ? ['worker'] : []), ...(me.role === 'super_admin' ? ['admin'] : [])]
+  const bind = (k: keyof Draft) => ({ value: String(draft[k]), onChange: (e: { target: { value: string } }) => set(k, e.target.value) })
 
-  const member = useMemo(() => emptyMember(liveUser), [liveUser])
-  const isGuest = account.role === 'guest'
-  const accountDirty = JSON.stringify(account) !== JSON.stringify(accountBaseline)
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaved(false)
+    if (draft.role === 'member' && !draft.plan) return setError('اختاري خطة العضوية أولًا')
+    const next: Draft = { ...draft, website: fullUrl(draft.website), instagram: fullUrl(draft.instagram), linkedin: fullUrl(draft.linkedin) }
+    const before = draftOf(live)
+    // Only what changed is sent, so saving a phone number never touches the membership.
+    const changes: Record<string, unknown> = {}
+    for (const key of Object.keys(next) as (keyof Draft)[]) {
+      if (next[key] === before[key] || key === 'instagram' || key === 'linkedin') continue
+      const value = next[key]
+      changes[key] = typeof value !== 'string' ? value
+        : ['image', 'cover', 'website', 'bio', 'plan'].includes(key) ? value.trim() || null
+        : value.trim()
+    }
+    if (next.instagram !== before.instagram || next.linkedin !== before.linkedin)
+      changes.social = { ...live.profile?.social, instagram: next.instagram, linkedin: next.linkedin }
 
-  const roleOptions = [
-    { value: 'guest', label: ROLE_LABELS.guest },
-    { value: 'member', label: ROLE_LABELS.member },
-    ...(financeAllowed ? [{ value: 'worker', label: ROLE_LABELS.worker || 'موظفة' }] : []),
-    ...(canAssignAdmin ? [{ value: 'admin', label: ROLE_LABELS.admin || 'مديرة' }] : []),
-  ]
-
-  const validatePassword = (value: string) => {
-    if (value.length < 10) return 'كلمة المرور يجب أن تكون 10 أحرف على الأقل'
-    if (!/\p{L}/u.test(value)) return 'كلمة المرور يجب أن تتضمن حرفاً'
-    if (!/[0-9]/.test(value)) return 'كلمة المرور يجب أن تتضمن رقماً'
-    return null
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await adminApi.updateUser(live.id, changes)
+      setLive(updated)
+      commit(draftOf(updated))
+      setSaved(true)
+      onSaved()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const savePassword = async () => {
-    setPasswordError(null)
-    setPasswordOk(false)
-    const invalid = validatePassword(newPassword)
-    if (invalid) {
-      setPasswordError(invalid)
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('كلمتا المرور غير متطابقتين')
-      return
-    }
-    setPasswordSaving(true)
-    try {
-      await adminApi.updateUser(liveUser.id, { password: newPassword })
-      setNewPassword('')
-      setConfirmPassword('')
-      setPasswordOk(true)
-      onSaved()
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setPasswordError(err.errors?.map((item) => item.message).join(' — ') || err.message)
-      } else {
-        setPasswordError(err instanceof Error ? err.message : 'تعذر تعيين كلمة المرور')
-      }
-    } finally {
-      setPasswordSaving(false)
-    }
-  }
-
-  const removeUser = async () => {
-    const label = liveUser.profile?.name || liveUser.email
-    if (!confirmDelete(label)) return
-    setDeleting(true)
-    setAccountError(null)
-    try {
-      await adminApi.deleteUser(liveUser.id)
-      onDeleted?.()
-      onSaved()
-      onClose()
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setAccountError(err.errors?.map((item) => item.message).join(' — ') || err.message)
-      } else {
-        setAccountError(err instanceof Error ? err.message : 'تعذر حذف الحساب')
-      }
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  const saveAccount = async () => {
-    setAccountSaving(true)
-    setAccountError(null)
-    setAccountOk(false)
-    try {
-      const payload: Record<string, unknown> = {
-        role: account.role,
-        membership_status: account.membership_status,
-        is_active: account.is_active,
-        phone: account.phone.trim() || undefined,
-        wilaya: account.wilaya.trim() || undefined,
-        category: account.category.trim() || undefined,
-      }
-      if (account.role === 'member' || account.membership_status === 'approved') {
-        payload.plan = account.plan || null
-      } else if (account.role === 'guest') {
-        payload.plan = null
-      } else {
-        payload.plan = account.plan || null
-      }
-
-      const updated = await adminApi.updateUser(liveUser.id, payload)
-      setLiveUser(updated)
-      const next = accountFrom(updated)
-      setAccount(next)
-      setAccountBaseline(next)
-      setAccountOk(true)
-      onSaved()
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setAccountError(err.errors?.map((item) => item.message).join(' — ') || err.message)
-      } else {
-        setAccountError(err instanceof Error ? err.message : 'تعذر حفظ إعدادات الحساب')
-      }
-    } finally {
-      setAccountSaving(false)
-    }
-  }
-
-  const persistProfile = async (payload: ProfilePersistPayload) => {
-    const body: Record<string, unknown> = {
-      name: payload.name,
-      title: payload.title,
-      specialty: payload.specialty,
-      city: payload.city,
-      website: payload.website,
-      bio: payload.bio,
-      image: payload.image,
-      cover: payload.cover,
-      social: payload.social,
-      phone: account.phone.trim() || undefined,
-      wilaya: account.wilaya.trim() || undefined,
-      category: account.category.trim() || undefined,
-    }
-    const updated = await adminApi.updateUser(liveUser.id, body)
-    setLiveUser(updated)
+    const problem = passwordProblem(password.value, password.again)
+    setPasswordError(problem)
+    if (problem) return
+    if (await run(() => adminApi.updateUser(live.id, { password: password.value }), `تغيّرت كلمة مرور ${name}`)) setPassword({ value: '', again: '' })
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <button type="button" className="absolute inset-0 bg-navy/50 backdrop-blur-[2px]" onClick={onClose} aria-label="إغلاق" />
-      <div className="relative w-full sm:max-w-5xl max-h-[94vh] overflow-y-auto rounded-t-[22px] sm:rounded-[22px] bg-[#F3EEE8] shadow-xl">
-        <div className="sticky top-0 z-20 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-navy/[0.06] bg-white/95 backdrop-blur-md">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold tracking-[0.16em] text-gold-dark uppercase">Profile preview</p>
-            <h2 className="text-[16px] font-extrabold text-navy tracking-[-0.02em] truncate">
-              تعديل ملف {liveUser.profile?.name || liveUser.email}
-            </h2>
-            <p className="text-[12px] text-muted truncate dir-ltr text-right">{liveUser.email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-9 w-9 rounded-full bg-ivory ring-1 ring-navy/8 hover:bg-blush flex items-center justify-center pressable cursor-pointer shrink-0"
-            aria-label="إغلاق"
-          >
-            <X className="w-4 h-4 text-muted" />
-          </button>
-        </div>
-
-        <div className="p-4 sm:p-6">
-          <ProfilePreviewEditor
-            member={member}
-            simple={isGuest}
-            eyebrow="معاينة ملف العضوة"
-            hint="نفس شكل الصفحة العامة — عدّلي مباشرة من المعاينة ثم احفظي."
-            stickyOffsetClass="bottom-4"
-            showPublicLink={Boolean(liveUser.profile?.id) && account.role === 'member'}
-            onSaved={async () => {
-              onSaved()
-            }}
-            onPersist={persistProfile}
-            asideSlot={
-              <section className="rounded-[16px] bg-white p-4 sm:p-5 space-y-3 hairline shadow-xs">
-                <h3 className="font-bold text-navy">إعدادات الحساب</h3>
-                <p className="text-[12px] text-muted leading-relaxed">
-                  الدور والخطة وحالة العضوية تُحفظ من هنا بشكل منفصل عن معاينة الملف.
-                </p>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1.5">الهاتف</label>
-                  <input
-                    value={account.phone}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, phone: e.target.value }))
-                      setAccountOk(false)
-                    }}
-                    className={inputClass}
-                    dir="ltr"
-                    placeholder="05xxxxxxxx"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1.5">الولاية</label>
-                  <input
-                    value={account.wilaya}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, wilaya: e.target.value }))
-                      setAccountOk(false)
-                    }}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1.5">التصنيف</label>
-                  <input
-                    value={account.category}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, category: e.target.value }))
-                      setAccountOk(false)
-                    }}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1.5">الدور</label>
-                  <select
-                    value={account.role}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, role: e.target.value }))
-                      setAccountOk(false)
-                    }}
-                    className={selectClass}
-                  >
-                    {roleOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1.5">الخطة</label>
-                  <select
-                    value={account.plan}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, plan: e.target.value }))
-                      setAccountOk(false)
-                    }}
-                    className={selectClass}
-                    disabled={account.role === 'guest'}
-                  >
-                    <option value="">—</option>
-                    <option value="BUSINESS">{PLAN_LABELS.BUSINESS}</option>
-                    <option value="EXPERT">{PLAN_LABELS.EXPERT}</option>
-                    <option value="ACADEMY">{PLAN_LABELS.ACADEMY}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-muted mb-1.5">حالة العضوية</label>
-                  <select
-                    value={account.membership_status}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, membership_status: e.target.value }))
-                      setAccountOk(false)
-                    }}
-                    className={selectClass}
-                  >
-                    {Object.entries(MEMBERSHIP_STATUS_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <label className="flex items-center justify-between gap-3 rounded-[12px] bg-[#F7F3EE] px-3 py-2.5">
-                  <span className="text-[13px] font-semibold text-navy">الحساب نشط</span>
-                  <input
-                    type="checkbox"
-                    checked={account.is_active}
-                    onChange={(e) => {
-                      setAccount((prev) => ({ ...prev, is_active: e.target.checked }))
-                      setAccountOk(false)
-                    }}
-                    className="w-4 h-4 accent-gold"
-                  />
-                </label>
-
-                {accountError && <p className="text-sm text-rose">{accountError}</p>}
-                {accountOk && !accountDirty && (
-                  <p className="text-sm text-emerald-700">تم حفظ إعدادات الحساب</p>
+    <Sheet wide title={name} note={<bdi dir="ltr">{live.email}</bdi>} dirty={unsaved || Boolean(password.value)} onClose={onClose}>
+      <form onSubmit={(e) => void save(e)}>
+        <div className="a-sheet-body">
+          {!editable && <p className="a-note">هذا الحساب بدور مساوٍ لدوركِ أو أعلى، فيمكنكِ الاطلاع عليه دون تعديله.</p>}
+          <fieldset disabled={!editable} className="a-sections">
+            <section>
+              <h3>العضوية والصلاحية</h3>
+              <div className="d-fields">
+                <SelectField label="الدور" disabled={staff} {...bind('role')}>
+                  {(staff ? [live.role] : roles).map((r) => <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>)}
+                </SelectField>
+                {!staff && (
+                  <>
+                    <SelectField label="حالة العضوية" disabled={draft.role !== 'member'} {...bind('membership_status')}>
+                      {Object.entries(MEMBERSHIP_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </SelectField>
+                    <SelectField label="الخطة" className="d-full" disabled={draft.role !== 'member'} {...bind('plan')}>
+                      <option value="">بلا خطة</option>
+                      {Object.entries(PLAN_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </SelectField>
+                  </>
                 )}
+              </div>
+              {!self && (
+                <div className="a-checks"><label><input type="checkbox" checked={draft.is_active} onChange={(e) => set('is_active', e.target.checked)} /> الحساب نشط</label></div>
+              )}
+            </section>
 
-                <Button
-                  variant="gold"
-                  size="sm"
-                  className="w-full !rounded-full"
-                  disabled={accountSaving || !accountDirty}
-                  onClick={() => void saveAccount()}
-                >
-                  {accountSaving ? 'جاري الحفظ...' : 'حفظ إعدادات الحساب'}
+            <section>
+              <h3>معلومات الملف</h3>
+              <div className="d-fields">
+                <TextField label="الاسم" required minLength={2} maxLength={120} {...bind('name')} />
+                <TextField label="الهاتف" optional type="tel" maxLength={40} {...bind('phone')} />
+                <TextField label="المدينة" optional maxLength={100} {...bind('city')} />
+                <TextField label="الولاية" optional maxLength={100} {...bind('wilaya')} />
+                {!guest && (
+                  <>
+                    <TextField label="الصفة المهنية" optional maxLength={160} {...bind('title')} />
+                    <TextField label="التخصص" optional maxLength={160} {...bind('specialty')} />
+                    <TextField label="التصنيف" optional maxLength={100} {...bind('category')} />
+                    <TextField label="الموقع الإلكتروني" optional dir="ltr" maxLength={500} {...bind('website')} />
+                    <TextField label="Instagram" optional dir="ltr" maxLength={300} {...bind('instagram')} />
+                    <TextField label="LinkedIn" optional dir="ltr" maxLength={300} {...bind('linkedin')} />
+                    <AreaField label="النبذة" optional className="d-full" rows={5} maxLength={5000} {...bind('bio')} />
+                  </>
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h3>الصور</h3>
+              <div className="d-fields">
+                <PhotoField label="صورة الملف" hint="حتى 5MB." name={draft.name} value={draft.image || null} onChange={(v) => set('image', v ?? '')} onBusy={onBusy} />
+                {!guest && <PhotoField wide label="صورة الغلاف" hint="أفقية، حتى 5MB." name={draft.name} value={draft.cover || null} onChange={(v) => set('cover', v ?? '')} onBusy={onBusy} />}
+              </div>
+            </section>
+
+            <section>
+              <h3><KeyRound aria-hidden /> كلمة المرور</h3>
+              <p className="a-hint">10 أحرف على الأقل، فيها حرف ورقم. يخرج الحساب من أجهزته بعد التغيير.</p>
+              <div className="d-fields mt-3">
+                <TextField label="كلمة المرور الجديدة" type="password" autoComplete="new-password" dir="ltr" value={password.value} onChange={(e) => setPassword((p) => ({ ...p, value: e.target.value }))} />
+                <TextField label="أعيدي كتابتها" type="password" autoComplete="new-password" dir="ltr" value={password.again} onChange={(e) => setPassword((p) => ({ ...p, again: e.target.value }))} />
+              </div>
+              {passwordError && <p role="alert" className="f-error mt-2">{passwordError}</p>}
+              <Button size="sm" variant="outline" className="mt-3" disabled={!password.value} onClick={() => void savePassword()}>غيّري كلمة المرور</Button>
+            </section>
+
+            {!self && (
+              <section>
+                <h3>حذف الحساب</h3>
+                <p className="a-hint">يُحذف الملف من الدليل نهائيًا. لإيقافه مؤقتًا، ألغي «الحساب نشط» بدل الحذف.</p>
+                <Button size="sm" variant="outline" className="a-danger mt-3" onClick={() => void remove(name, () => adminApi.deleteUser(live.id), () => { onSaved(); onClose() })}>
+                  <Trash2 aria-hidden /> احذفي الحساب
                 </Button>
-
-                <div className="pt-3 mt-1 border-t border-navy/8 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-gold-dark" />
-                    <h4 className="font-bold text-navy text-[13px]">تعيين كلمة مرور</h4>
-                  </div>
-                  <p className="text-[11px] text-muted leading-relaxed">
-                    10 أحرف على الأقل، مع حرف ورقم. سيُخرج الحساب من الجلسات الحالية.
-                  </p>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-muted mb-1.5">كلمة مرور جديدة</label>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => {
-                        setNewPassword(e.target.value)
-                        setPasswordOk(false)
-                        setPasswordError(null)
-                      }}
-                      className={inputClass}
-                      autoComplete="new-password"
-                      dir="ltr"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-muted mb-1.5">تأكيد كلمة المرور</label>
-                    <input
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value)
-                        setPasswordOk(false)
-                        setPasswordError(null)
-                      }}
-                      className={inputClass}
-                      autoComplete="new-password"
-                      dir="ltr"
-                    />
-                  </div>
-                  {passwordError && <p className="text-sm text-rose">{passwordError}</p>}
-                  {passwordOk && <p className="text-sm text-emerald-700">تم تعيين كلمة المرور</p>}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full !rounded-full"
-                    disabled={passwordSaving || !newPassword || !confirmPassword}
-                    onClick={() => void savePassword()}
-                  >
-                    {passwordSaving ? 'جاري التعيين...' : 'تعيين كلمة المرور'}
-                  </Button>
-                </div>
-
-                <div className="pt-3 mt-1 border-t border-navy/8 space-y-2">
-                  <p className="text-[11px] text-muted leading-relaxed">
-                    حذف الحساب نهائي ويزيل الملف من الدليل. لا يمكن التراجع.
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full !rounded-full !border-rose/30 !text-rose hover:!bg-rose-soft"
-                    disabled={deleting}
-                    onClick={() => void removeUser()}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    {deleting ? 'جاري الحذف...' : 'حذف الحساب'}
-                  </Button>
-                </div>
               </section>
-            }
-          />
+            )}
+          </fieldset>
         </div>
-      </div>
-    </div>
+        {editable && <footer><SaveBar dirty={dirty} busy={busy || uploads > 0} saved={saved} error={error} onReset={() => { reset(); setError(null) }} /></footer>}
+      </form>
+      {toast}
+    </Sheet>
   )
 }

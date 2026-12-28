@@ -1,29 +1,12 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
-import {
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  Sparkles,
-  UserRound,
-  Phone,
-  ChevronLeft,
-  ArrowLeft,
-  School,
-  Briefcase,
-  GraduationCap,
-  Globe,
-  Check,
-  Plus,
-  X,
-} from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Eye, EyeOff, X } from 'lucide-react'
 import Button from '../ui/Button'
 import AuthShell, { AuthAlert, AuthField, authInputClass } from './AuthShell'
 import { useAsyncData } from '../../hooks/useAsyncData'
 import { catalogApi } from '../../lib/catalog'
-import { springs, useMotionSafe } from '../../lib/motion'
+import { SHORT_NAME, AUDIENCE } from '../../lib/planFeatures'
+import { planDetailPath } from '../../data/membershipPlanDetails'
 import type { Member, UserSafe } from '../../types/api'
 import type { RegisterResult } from '../../context/AuthContext'
 
@@ -48,23 +31,10 @@ type RegisterPayload = {
 type LoginRegisterFormProps = {
   onLogin: (email: string, password: string) => Promise<{ user: UserSafe; profile: Member | null }>
   onRegister: (payload: RegisterPayload) => Promise<RegisterResult>
-  hint?: string
   initialMode?: Mode
 }
 
-const ACADEMY_BENEFITS = [
-  'صفحة رسمية خاصة بالأكاديمية أو مركز التدريب',
-  'التعريف بالمؤسسة وبرامجها',
-  'عرض الدورات والتكوينات',
-  'الموقع الرسمي ومعلومات التواصل',
-  'الظهور في دليل أكاديميات رائدة',
-]
-
-const PLAN_ICONS: Record<string, typeof School> = {
-  BUSINESS: Briefcase,
-  EXPERT: GraduationCap,
-  ACADEMY: School,
-}
+const PLAN_KEYS = ['BUSINESS', 'EXPERT', 'ACADEMY']
 
 function passwordStrength(password: string): { score: number; label: string } {
   let score = 0
@@ -79,18 +49,20 @@ function passwordStrength(password: string): { score: number; label: string } {
 export default function LoginRegisterForm({
   onLogin,
   onRegister,
-  hint,
   initialMode = 'login',
 }: LoginRegisterFormProps) {
-  const { reduce } = useMotionSafe()
-  const [mode, setMode] = useState<Mode>(initialMode)
+  // Join and apply buttons open the right form: /dashboard?mode=register&plan=EXPERT
+  const [params] = useSearchParams()
+  const askedPlan = (params.get('plan') ?? '').toUpperCase()
+  const hasPlan = PLAN_KEYS.includes(askedPlan)
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'register' || hasPlan ? 'register' : initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const [accountType, setAccountType] = useState<'guest' | 'member'>('guest')
-  const [plan, setPlan] = useState('BUSINESS')
+  const [accountType, setAccountType] = useState<'guest' | 'member'>(hasPlan ? 'member' : 'guest')
+  const [plan, setPlan] = useState(hasPlan ? askedPlan : 'BUSINESS')
   const [title, setTitle] = useState('أكاديمية ومؤسسة تدريب')
   const [specialty, setSpecialty] = useState('')
   const [city, setCity] = useState('')
@@ -166,8 +138,8 @@ export default function LoginRegisterForm({
         err instanceof Error
           ? err.message
           : mode === 'login'
-            ? 'فشل تسجيل الدخول. تحقّق من البريد وكلمة المرور.'
-            : 'تعذر إنشاء الحساب. حاول مرة أخرى.',
+            ? 'تعذّر الدخول. تحقّقي من البريد وكلمة المرور.'
+            : 'تعذّر إنشاء الحساب. حاولي مرة أخرى.',
       )
     } finally {
       setSubmitting(false)
@@ -176,507 +148,215 @@ export default function LoginRegisterForm({
 
   if (verifyEmail) {
     return (
-      <AuthShell tagline="خطوة أخيرة قبل الدخول إلى مجتمع رائدة.">
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={springs.settle}
-          className="mx-auto w-full max-w-md space-y-5 text-center"
-        >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-gold/15 ring-1 ring-gold/30">
-            <Mail className="h-6 w-6 text-gold-dark" />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl font-extrabold tracking-[-0.03em] text-navy">
-              تحقّق من بريدك
-            </h1>
-            <p className="mt-2 text-[14px] leading-relaxed text-muted">
-              أرسلنا رابط تفعيل إلى{' '}
-              <span className="font-semibold text-navy">{verifyEmail}</span>. بعد التأكيد يمكنك
-              تسجيل الدخول ومتابعة إعداد صفحة الأكاديمية.
-            </p>
-          </div>
-          <AuthAlert tone="success">الحساب جاهز — ينتظر تأكيد البريد فقط.</AuthAlert>
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+      <AuthShell tagline="خطوة أخيرة قبل الدخول.">
+        <div className="max-w-xl">
+          <h1 className="h1">افتحي بريدكِ</h1>
+          <p className="lead mt-4 text-muted">
+            أرسلنا رابط تفعيل إلى <bdi className="font-semibold text-navy">{verifyEmail}</bdi>. بعد فتحه يمكنكِ تسجيل الدخول
+            {isAcademy ? ' وإكمال صفحة الأكاديمية' : ''}.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
             <Button
-              type="button"
-              variant="gold"
-              size="md"
+              size="lg"
               onClick={() => {
                 setVerifyEmail(null)
                 setMode('login')
                 setPassword('')
               }}
             >
-              الانتقال لتسجيل الدخول
-              <ChevronLeft className="h-4 w-4 opacity-70" />
+              تسجيل الدخول
             </Button>
-            <Button to="/" variant="outline" size="md">
-              العودة للرئيسية
-            </Button>
+            <Button to="/" variant="outline" size="lg">الصفحة الرئيسية</Button>
           </div>
-        </motion.div>
+        </div>
       </AuthShell>
     )
   }
 
+  const text = (id: string, value: string, set: (v: string) => void, extra: Record<string, unknown> = {}) => (
+    <input id={id} value={value} onChange={(e) => set(e.target.value)} className={authInputClass} {...extra} />
+  )
+  const ltr = { dir: 'ltr', className: `${authInputClass} text-right` }
+
   return (
-    <AuthShell tagline="ادخل لوحة التحكم أو أنشئ حسابًا للانضمام إلى مجتمع رائدة.">
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className={`mx-auto w-full space-y-5 ${isAcademy && mode === 'register' ? 'max-w-lg' : 'max-w-md'}`}
-      >
-        <div
-          role="tablist"
-          aria-label="وضع الحساب"
-          className="grid grid-cols-2 gap-1 rounded-[16px] bg-navy/[0.04] p-1 ring-1 ring-navy/5"
-        >
+    <AuthShell tagline={mode === 'login' ? 'فرصكِ وتسجيلاتكِ وملفكِ في مكان واحد.' : 'حساب مجاني اليوم، وعضوية حين يناسبكِ.'}>
+      <form onSubmit={(e) => void handleSubmit(e)} className="max-w-xl space-y-5">
+        <div role="tablist" aria-label="الحساب" className="flex gap-6 border-b border-line">
           {(
             [
               { id: 'login' as const, label: 'تسجيل الدخول' },
               { id: 'register' as const, label: 'إنشاء حساب' },
             ] as const
-          ).map((tab) => {
-            const active = mode === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => switchMode(tab.id)}
-                className={`relative h-11 rounded-[12px] text-[13px] font-semibold transition-colors ${
-                  active ? 'text-navy' : 'text-muted hover:text-navy/70'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="auth-mode-pill"
-                    className="absolute inset-0 rounded-[12px] bg-white shadow-sm ring-1 ring-navy/8"
-                    transition={reduce ? { duration: 0 } : springs.snappy}
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            )
-          })}
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === tab.id}
+              onClick={() => switchMode(tab.id)}
+              className={`-mb-px min-h-12 border-b-2 font-semibold transition-colors duration-150 ${
+                mode === tab.id ? 'border-navy' : 'border-transparent text-muted hover:text-navy'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-[-0.03em] text-navy sm:text-[1.65rem]">
-            {mode === 'login'
-              ? 'مرحباً بعودتك'
-              : isAcademy
-                ? 'سجّلي أكاديميتكِ في رائدة'
-                : 'انضم إلى رائدة'}
+        <div className="pt-3">
+          <h1 className="h2">
+            {mode === 'login' ? 'مرحبًا بعودتكِ' : isAcademy ? 'سجّلوا أكاديميتكم في رائدة' : 'انضمي إلى رائدة'}
           </h1>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+          <p className="mt-2 text-muted">
             {mode === 'login'
-              ? 'أدخل بياناتك للوصول إلى فرصك وملفك ولوحة التحكم.'
-              : isAcademy
-                ? 'أدخلي معلومات المؤسسة الآن — الصفحة الرسمية تُكمَّل من لوحة التحكم بعد الموافقة.'
-                : 'ابدأ بحساب زائر مجاني، أو قدّم على عضوية مهنية بموافقة الإدارة.'}
+              ? 'ادخلي ببريدكِ وكلمة المرور.'
+              : accountType === 'guest'
+                ? 'الحساب مجاني. العضوية السنوية طلب منفصل تراجعه الإدارة.'
+                : 'إنشاء الحساب مجاني. يُرسل معه طلب عضوية تراجعه الإدارة، ولا دفع قبل القبول.'}
           </p>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={`${mode}-${accountType}-${plan}`}
-            initial={reduce ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? undefined : { opacity: 0, y: -6 }}
-            transition={springs.snappy}
-            className="space-y-4"
-          >
-            {mode === 'register' && (
-              <>
-                <div>
-                  <p className="mb-2 text-[12px] font-semibold text-navy/70">نوع الحساب</p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setAccountType('guest')}
-                      className={`rounded-[16px] p-3.5 text-right transition ring-1 ${
-                        accountType === 'guest'
-                          ? 'bg-navy text-white ring-navy shadow-sm'
-                          : 'bg-ivory/90 text-navy ring-navy/8 hover:ring-navy/15'
-                      }`}
+        {mode === 'register' && (
+          <>
+            <fieldset>
+              <legend className="f-label">نوع الحساب</legend>
+              <div className="rows">
+                {(
+                  [
+                    { id: 'guest', label: 'حساب مجاني', note: 'للاكتشاف، وطلب الاستشارات، والتسجيل في الفعاليات' },
+                    { id: 'member', label: 'حساب مع طلب عضوية', note: 'لصاحبات المشاريع والخبيرات والأكاديميات' },
+                  ] as const
+                ).map((o) => (
+                  <label
+                    key={o.id}
+                    className={`flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors duration-150 ${accountType === o.id ? 'bg-rose' : 'hover:bg-sand'}`}
+                  >
+                    <input type="radio" name="account-type" checked={accountType === o.id} onChange={() => setAccountType(o.id)} className="h-5 w-5 shrink-0 accent-navy" />
+                    <span><span className="block font-semibold">{o.label}</span><span className="block text-[15px]">{o.note}</span></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            {accountType === 'member' && (
+              <fieldset>
+                <legend className="f-label">العضوية المطلوبة</legend>
+                <div className="rows">
+                  {sortedPlans.map((item) => (
+                    <label
+                      key={item.name}
+                      className={`flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors duration-150 ${plan === item.name ? 'bg-rose' : 'hover:bg-sand'}`}
                     >
-                      <span className="flex items-center gap-2 text-[13px] font-bold">
-                        <Sparkles className={`h-3.5 w-3.5 ${accountType === 'guest' ? 'text-gold' : 'text-rose'}`} />
-                        زائر / زائرة
+                      <input type="radio" name="account-plan" checked={plan === item.name} onChange={() => setPlan(item.name)} className="h-5 w-5 shrink-0 accent-navy" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{SHORT_NAME[item.name] ?? item.nameAr}</span>
+                        <span className="block text-[15px]">{AUDIENCE[item.name] ?? item.description}</span>
                       </span>
-                      <span
-                        className={`mt-1.5 block text-[11px] leading-relaxed ${
-                          accountType === 'guest' ? 'text-white/65' : 'text-muted'
-                        }`}
-                      >
-                        مجاني للاستكشاف وطلب الاستشارات
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAccountType('member')}
-                      className={`rounded-[16px] p-3.5 text-right transition ring-1 ${
-                        accountType === 'member'
-                          ? 'bg-navy text-white ring-navy shadow-sm'
-                          : 'bg-ivory/90 text-navy ring-navy/8 hover:ring-navy/15'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 text-[13px] font-bold">
-                        <UserRound className={`h-3.5 w-3.5 ${accountType === 'member' ? 'text-gold' : 'text-rose'}`} />
-                        عضوية مهنية
-                      </span>
-                      <span
-                        className={`mt-1.5 block text-[11px] leading-relaxed ${
-                          accountType === 'member' ? 'text-white/65' : 'text-muted'
-                        }`}
-                      >
-                        أعمال · خبيرة · أكاديمية — بموافقة الإدارة
-                      </span>
-                    </button>
-                  </div>
+                      <span className="shrink-0 text-[15px] font-medium">{item.launchPrice || item.price} دج / {item.period}</span>
+                    </label>
+                  ))}
                 </div>
+                <Link to={planDetailPath(plan)} className="tlink mt-2">تفاصيل هذه العضوية</Link>
+              </fieldset>
+            )}
 
-                {accountType === 'member' && (
-                  <div>
-                    <p className="mb-2 text-[12px] font-semibold text-navy/70">اختاري خطة العضوية</p>
-                    <div className="grid gap-2">
-                      {sortedPlans.map((item) => {
-                        const Icon = PLAN_ICONS[item.name] || Briefcase
-                        const active = plan === item.name
-                        return (
-                          <button
-                            key={item.name}
-                            type="button"
-                            onClick={() => setPlan(item.name)}
-                            className={`rounded-[16px] p-3.5 text-right transition ring-1 ${
-                              active
-                                ? 'bg-white ring-gold/50 shadow-sm'
-                                : 'bg-ivory/80 ring-navy/8 hover:ring-navy/15'
-                            }`}
-                          >
-                            <span className="flex items-start gap-3">
-                              <span
-                                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] ${
-                                  active ? 'bg-gold/15 text-gold-dark' : 'bg-navy/5 text-navy'
-                                }`}
-                              >
-                                <Icon className="h-4 w-4" />
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-center justify-between gap-2">
-                                  <span className="text-[13px] font-bold text-navy leading-snug">
-                                    {item.nameAr}
-                                  </span>
-                                  {active && (
-                                    <Check className="h-4 w-4 shrink-0 text-gold-dark" />
-                                  )}
-                                </span>
-                                <span className="mt-1 block text-[11px] text-muted leading-relaxed">
-                                  {item.name === 'ACADEMY'
-                                    ? 'صفحة رسمية · برامج ودورات · دليل الأكاديميات'
-                                    : item.description}
-                                </span>
-                                <span className="mt-1.5 block text-[12px] font-semibold text-navy">
-                                  {item.launchPrice || item.price} دج / {item.period}
-                                </span>
-                              </span>
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <p className="mt-2 text-[12px] text-muted">
-                      تفاصيل المزايا في{' '}
-                      <Link
-                        to={plan === 'ACADEMY' ? '/membership/academies' : '/membership'}
-                        className="font-semibold text-rose hover:underline"
-                      >
-                        صفحة العضوية
-                      </Link>
-                      .
-                    </p>
+            <AuthField label={isAcademy ? 'اسم الأكاديمية أو مركز التدريب' : 'الاسم الكامل'} htmlFor="auth-name">
+              {text('auth-name', name, setName, { required: true, minLength: 2, autoComplete: isAcademy ? 'organization' : 'name' })}
+            </AuthField>
+
+            {isAcademy && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <AuthField label="نوع المؤسسة" htmlFor="auth-title">{text('auth-title', title, setTitle)}</AuthField>
+                  <AuthField label="التخصص" htmlFor="auth-specialty">{text('auth-specialty', specialty, setSpecialty)}</AuthField>
+                  <AuthField label="المدينة" htmlFor="auth-city">{text('auth-city', city, setCity)}</AuthField>
+                  <AuthField label="الموقع الرسمي" htmlFor="auth-website" hint="اختياري">
+                    {text('auth-website', website, setWebsite, { ...ltr, placeholder: 'https://' })}
+                  </AuthField>
+                </div>
+                <AuthField label="نبذة عن المؤسسة" htmlFor="auth-bio" hint="اختياري">
+                  <textarea id="auth-bio" value={bio} onChange={(e) => setBio(e.target.value)} rows={3} className={authInputClass} />
+                </AuthField>
+                <AuthField label="برامج أو دورات" htmlFor="auth-program" hint="اختياري، حتى 8">
+                  <div className="flex gap-2">
+                    {text('auth-program', programDraft, setProgramDraft, { onKeyDown: onProgramKey })}
+                    <Button variant="outline" onClick={addProgram}>إضافة</Button>
                   </div>
-                )}
-
-                {isAcademy && (
-                  <div className="rounded-[18px] bg-navy p-4 text-white space-y-3">
-                    <p className="text-[12px] font-semibold text-gold">ماذا تحصلين مع عضوية الأكاديمية؟</p>
-                    <ul className="space-y-2">
-                      {ACADEMY_BENEFITS.map((item) => (
-                        <li key={item} className="flex items-start gap-2 text-[12px] text-white/80 leading-relaxed">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
-                          {item}
+                  {programs.length > 0 && (
+                    <ul className="mt-2">
+                      {programs.map((p) => (
+                        <li key={p} className="flex items-center justify-between border-b border-line">
+                          {p}
+                          <button
+                            type="button"
+                            onClick={() => setPrograms((prev) => prev.filter((x) => x !== p))}
+                            aria-label={`حذف ${p}`}
+                            className="grid h-11 w-11 place-items-center"
+                          >
+                            <X className="h-4 w-4" aria-hidden />
+                          </button>
                         </li>
                       ))}
                     </ul>
-                  </div>
-                )}
-
-                <AuthField
-                  label={isAcademy ? 'اسم الأكاديمية / مركز التدريب' : 'الاسم الكامل'}
-                  htmlFor="auth-name"
-                >
-                  <div className="relative">
-                    <UserRound className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted/70" />
-                    <input
-                      id="auth-name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                      minLength={2}
-                      autoComplete="organization"
-                      placeholder={
-                        isAcademy ? 'مثال: مؤسسة CPS للكوتشينق وإدارة المشاريع' : 'مثال: سارة بن عمر'
-                      }
-                      className={`${authInputClass} pr-10`}
-                    />
-                  </div>
-                </AuthField>
-
-                {isAcademy && (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <AuthField label="نوع المؤسسة" htmlFor="auth-title">
-                        <input
-                          id="auth-title"
-                          value={title}
-                          onChange={(e) => setTitle(e.target.value)}
-                          placeholder="أكاديمية / مركز تدريب"
-                          className={authInputClass}
-                        />
-                      </AuthField>
-                      <AuthField label="التخصص" htmlFor="auth-specialty">
-                        <input
-                          id="auth-specialty"
-                          value={specialty}
-                          onChange={(e) => setSpecialty(e.target.value)}
-                          placeholder="كوتشينق، إدارة مشاريع…"
-                          className={authInputClass}
-                        />
-                      </AuthField>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <AuthField label="المدينة" htmlFor="auth-city">
-                        <input
-                          id="auth-city"
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          placeholder="الجزائر العاصمة"
-                          className={authInputClass}
-                        />
-                      </AuthField>
-                      <AuthField label="الموقع الرسمي" htmlFor="auth-website" hint="اختياري">
-                        <div className="relative">
-                          <Globe className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted/70" />
-                          <input
-                            id="auth-website"
-                            value={website}
-                            onChange={(e) => setWebsite(e.target.value)}
-                            placeholder="https://"
-                            dir="ltr"
-                            className={`${authInputClass} pr-10`}
-                          />
-                        </div>
-                      </AuthField>
-                    </div>
-                    <AuthField label="نبذة عن المؤسسة" htmlFor="auth-bio" hint="اختياري — يمكن إكمالها لاحقاً">
-                      <textarea
-                        id="auth-bio"
-                        value={bio}
-                        onChange={(e) => setBio(e.target.value)}
-                        rows={3}
-                        placeholder="عرّفي بالمؤسسة وبرامجها باختصار…"
-                        className={`${authInputClass} h-auto py-3 resize-none`}
-                      />
-                    </AuthField>
-                    <div>
-                      <p className="mb-1.5 text-[12px] font-semibold text-navy/70">
-                        برامج أو دورات أولية
-                        <span className="font-normal text-muted"> (اختياري)</span>
-                      </p>
-                      <div className="flex gap-2">
-                        <input
-                          value={programDraft}
-                          onChange={(e) => setProgramDraft(e.target.value)}
-                          onKeyDown={onProgramKey}
-                          placeholder="مثال: كوتشينق احترافي"
-                          className={`${authInputClass} flex-1`}
-                        />
-                        <Button type="button" variant="outline" size="sm" onClick={addProgram}>
-                          <Plus className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      {programs.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {programs.map((p) => (
-                            <span
-                              key={p}
-                              className="inline-flex items-center gap-1 rounded-full bg-blush px-2.5 py-1 text-[11px] font-semibold text-navy"
-                            >
-                              {p}
-                              <button
-                                type="button"
-                                onClick={() => setPrograms((prev) => prev.filter((x) => x !== p))}
-                                aria-label="حذف"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-
-                <AuthField label="رقم الهاتف" htmlFor="auth-phone" hint="للتواصل عند الحاجة">
-                  <div className="relative">
-                    <Phone className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted/70" />
-                    <input
-                      id="auth-phone"
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      required
-                      minLength={8}
-                      maxLength={40}
-                      placeholder="05XXXXXXXX"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      className={`${authInputClass} pr-10`}
-                    />
-                  </div>
+                  )}
                 </AuthField>
               </>
             )}
 
-            <AuthField label="البريد الإلكتروني" htmlFor="auth-email">
-              <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted/70" />
-                <input
-                  id="auth-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                  placeholder="name@example.com"
-                  className={`${authInputClass} pr-10`}
-                />
-              </div>
+            <AuthField label="رقم الهاتف" htmlFor="auth-phone">
+              {text('auth-phone', phone, setPhone, {
+                ...ltr, type: 'tel', required: true, minLength: 8, maxLength: 40, inputMode: 'tel', autoComplete: 'tel', placeholder: '05XXXXXXXX',
+              })}
             </AuthField>
+          </>
+        )}
 
-            <AuthField
-              label="كلمة المرور"
-              htmlFor="auth-password"
-              hint={mode === 'register' ? '١٠ أحرف على الأقل' : undefined}
+        <AuthField label="البريد الإلكتروني" htmlFor="auth-email">
+          {text('auth-email', email, setEmail, { ...ltr, type: 'email', required: true, autoComplete: 'email' })}
+        </AuthField>
+
+        <AuthField
+          label="كلمة المرور"
+          htmlFor="auth-password"
+          hint={mode === 'register' ? '10 أحرف على الأقل، فيها حرف ورقم' : undefined}
+        >
+          <div className="relative">
+            {text('auth-password', password, setPassword, {
+              dir: 'ltr',
+              className: `${authInputClass} pl-14 text-right`,
+              type: showPassword ? 'text' : 'password',
+              required: true,
+              minLength: mode === 'register' ? 10 : 1,
+              autoComplete: mode === 'login' ? 'current-password' : 'new-password',
+            })}
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute left-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-muted hover:text-navy"
+              aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
             >
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-muted/70" />
-                <input
-                  id="auth-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={mode === 'register' ? 10 : 1}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  placeholder={mode === 'register' ? 'حرف ورقم على الأقل' : '••••••••••'}
-                  className={`${authInputClass} pr-10 pl-11`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute top-1/2 left-2.5 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:bg-navy/5 hover:text-navy transition"
-                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {mode === 'register' && password.length > 0 && (
-                <div className="mt-2.5">
-                  <div className="flex gap-1">
-                    {[0, 1, 2, 3].map((i) => (
-                      <span
-                        key={i}
-                        className={`h-1 flex-1 rounded-full transition-colors ${
-                          strength.score > i ? 'bg-gold' : 'bg-navy/10'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <p className="mt-1.5 text-[11px] text-muted">قوة كلمة المرور: {strength.label}</p>
-                </div>
-              )}
-            </AuthField>
-          </motion.div>
-        </AnimatePresence>
+              {showPassword ? <EyeOff className="h-5 w-5" aria-hidden /> : <Eye className="h-5 w-5" aria-hidden />}
+            </button>
+          </div>
+          {mode === 'register' && password.length > 0 && (
+            <p className="mt-2 text-[15px] text-muted" aria-live="polite">قوة كلمة المرور: {strength.label}</p>
+          )}
+        </AuthField>
 
         {error && <AuthAlert>{error}</AuthAlert>}
 
-        {mode === 'login' && (
-          <div className="flex justify-end">
-            <Link
-              to="/forgot-password"
-              className="text-[12px] font-semibold text-rose hover:underline underline-offset-2"
-            >
-              نسيت كلمة المرور أو رابط التأكيد؟
-            </Link>
-          </div>
-        )}
-
-        {import.meta.env.DEV && hint && <AuthAlert tone="info">تجريبي: {hint}</AuthAlert>}
-
-        <Button type="submit" variant="gold" size="lg" className="w-full" disabled={submitting}>
-          {submitting
-            ? mode === 'login'
-              ? 'جاري الدخول...'
-              : 'جاري إنشاء الحساب...'
-            : mode === 'login'
-              ? 'تسجيل الدخول'
-              : isAcademy
-                ? 'إنشاء حساب الأكاديمية'
-                : 'إنشاء الحساب والبدء'}
-          {!submitting && <ChevronLeft className="h-4 w-4 opacity-70" />}
+        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+          {submitting ? 'جارٍ الإرسال' : mode === 'login' ? 'تسجيل الدخول' : accountType === 'guest' ? 'أنشئي حسابكِ المجاني' : 'أنشئي الحساب وأرسلي الطلب'}
         </Button>
 
-        <p className="text-center text-[12px] text-muted leading-relaxed">
-          {mode === 'login' ? (
-            <>
-              ليس لديك حساب؟{' '}
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className="font-semibold text-navy hover:text-rose transition-colors"
-              >
-                أنشئ حسابًا
-              </button>
-            </>
-          ) : (
-            <>
-              لديك حساب مسبقًا؟{' '}
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className="font-semibold text-navy hover:text-rose transition-colors"
-              >
-                سجّل الدخول
-              </button>
-            </>
-          )}
-        </p>
-
-        <p className="text-center">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-muted hover:text-navy"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            العودة للموقع
-          </Link>
-        </p>
+        {mode === 'login' ? (
+          <Link to="/forgot-password" className="tlink">نسيتِ كلمة المرور أو رابط التأكيد؟</Link>
+        ) : (
+          <p className="text-[15px] text-muted">
+            بإنشاء الحساب توافقين على <Link to="/terms" className="underline underline-offset-4">شروط الاستخدام</Link> و
+            <Link to="/privacy" className="underline underline-offset-4">سياسة الخصوصية</Link>.
+          </p>
+        )}
       </form>
     </AuthShell>
   )

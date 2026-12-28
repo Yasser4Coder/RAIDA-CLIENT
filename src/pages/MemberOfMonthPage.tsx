@@ -1,135 +1,71 @@
-import { Link } from 'react-router-dom'
-import { Sparkles, ChevronLeft } from 'lucide-react'
 import Button from '../components/ui/Button'
-import { LoadingBlock, ErrorBlock } from '../components/ui/StateBlocks'
-import SafeImg from '../components/ui/SafeImg'
-import SeoHead from '../components/seo/SeoHead'
-import { breadcrumbJsonLd } from '../lib/seo'
+import { ErrorBlock, LoadingBlock } from '../components/ui/StateBlocks'
+import PageSeo from '../components/seo/PageSeo'
+import { BrandEntry, Portrait } from '../components/register/Entries'
+import { PageHead } from '../components/register/Page'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { catalogApi } from '../lib/catalog'
-
-const imageFallback =
-  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=600&fit=crop'
+import { firstSentence, plainText } from '../lib/format'
 
 export default function MemberOfMonthPage() {
-  const { data: stories, loading, error, reload } = useAsyncData(
-    () => catalogApi.successStories(),
-    [],
-  )
-
-  const featured =
-    stories?.find((s) => s.featured) ||
-    stories?.find((s) => /شهر|رائدة الشهر/i.test(s.category)) ||
-    stories?.[0]
-
-  const others = (stories ?? []).filter((s) => s.id !== featured?.id).slice(0, 4)
+  const { data, loading, error, reload } = useAsyncData(() => catalogApi.successStories(), [])
+  const { data: brands } = useAsyncData(() => catalogApi.brands({ limit: 8 }), [])
+  const stories = data ?? []
+  const featured = stories.find((s) => s.featured) ?? stories[0]
+  const others = stories.filter((s) => s.id !== featured?.id)
 
   return (
-    <div className="min-h-screen bg-ivory">
-      <SeoHead
-        title="رائدة الشهر | رائدة"
-        description="كل شهر نسلّط الضوء على عضوة وإنجازاتها ومشروعها داخل مجتمع رائدة."
-        path="/member-of-month"
-        image={featured?.image}
-        keywords={['رائدة الشهر', 'قصة نجاح', 'RAIDA']}
-        jsonLd={breadcrumbJsonLd([
-          { name: 'الرئيسية', path: '/' },
-          { name: 'رائدة الشهر', path: '/member-of-month' },
-        ])}
-      />
-
-      <section className="relative isolate overflow-hidden pt-28 pb-10">
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-rose-soft/90 via-ivory to-ivory" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3.5 py-1.5 text-[12px] font-semibold text-navy ring-1 ring-gold/30 mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-gold-dark" />
-            تسليط ضوء شهري
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-navy tracking-tight max-w-2xl">
-            رائدة الشهر
-          </h1>
-          <p className="mt-3 text-lg text-muted max-w-xl leading-relaxed">
-            قصة · مشروع · إنجازات — قيمة تسويقية حقيقية للعضوية المهنية.
-          </p>
-        </div>
-      </section>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-        {loading && <LoadingBlock />}
-        {error && <ErrorBlock message={error} onRetry={reload} />}
-
-        {!loading && !error && !featured && (
-          <div className="rounded-[22px] bg-white hairline p-10 text-center">
-            <p className="font-bold text-navy">لم تُحدَّد رائدة الشهر بعد</p>
-            <p className="mt-2 text-sm text-muted">فعّلي قصة مميزة من لوحة الإدارة لتظهر هنا.</p>
-            <Button to="/membership" variant="gold" size="md" className="mt-5">
-              انضمي لتكوني التالية
-            </Button>
-          </div>
-        )}
-
-        {featured && (
-          <article className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-            <div className="relative rounded-[24px] overflow-hidden aspect-[4/5] sm:aspect-[5/4] lg:aspect-square bg-navy/5">
-              <SafeImg
-                src={featured.image}
-                fallback={imageFallback}
-                alt={featured.title}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-navy/50 via-transparent to-transparent" />
-              <span className="absolute bottom-4 right-4 rounded-full bg-gold text-navy text-[12px] font-bold px-3 py-1.5">
-                {featured.category || 'رائدة الشهر'}
-              </span>
+    <>
+      <PageSeo page="memberOfMonth" crumb="رائدة الشهر" />
+      {featured ? (
+        <article className="bg-rose">
+          <div className="wrap page-top grid gap-10 pb-20 lg:grid-cols-12 lg:gap-x-8 lg:pb-32">
+            <div className="max-w-md lg:col-span-5 lg:max-w-none"><Portrait src={featured.image} name={featured.author} eager /></div>
+            <div className="lg:col-span-7 lg:ps-8">
+              <p className="font-semibold">رائدة الشهر</p>
+              <h1 className="h1 mt-1"><bdi>{featured.author}</bdi></h1>
+              <p className="h3 mt-3">{featured.title}</p>
+              <p className="story lead mt-8">{plainText(featured.excerpt)}</p>
+              {featured.category && <p className="mt-6">{featured.category}</p>}
+              <Button to="/members" size="lg" className="mt-10">دليل الأعضاء</Button>
             </div>
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.16em] text-gold-dark uppercase">
-                البطلة هذا الشهر
-              </p>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold text-navy tracking-[-0.02em] leading-tight">
-                {featured.title}
-              </h2>
-              <p className="mt-2 text-[15px] font-semibold text-rose">{featured.author}</p>
-              <p className="mt-5 text-[16px] text-muted leading-relaxed whitespace-pre-line">
-                {featured.excerpt}
-              </p>
-              <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                <Button to="/membership" variant="gold" size="md">
-                  أريد الظهور كعضوة
-                  <ChevronLeft className="w-4 h-4 opacity-70" />
-                </Button>
-                <Button to="/members" variant="outline" size="md">
-                  دليل الأعضاء
-                </Button>
+          </div>
+        </article>
+      ) : (
+        <>
+          <PageHead title="رائدة الشهر" actions={<Button to="/members" size="lg">تعرّفي على رائدات المجتمع</Button>}>
+            {!loading && !error && <p>نختار رائدة الشهر قريبًا. وحتى ذلك الحين، هذه علامات تروي صاحباتها قصصها.</p>}
+          </PageHead>
+          <div className="wrap pb-20 lg:pb-32">
+            {loading ? (
+              <LoadingBlock />
+            ) : error ? (
+              <ErrorBlock message={error} onRetry={reload} />
+            ) : (
+              <div className="cols grid-cols-2 lg:grid-cols-4">
+                {(brands?.data ?? []).filter((b) => b.story).slice(0, 4).map((b) => <BrandEntry key={b.id} brand={b} />)}
               </div>
-            </div>
-          </article>
-        )}
-
-        {others.length > 0 && (
-          <section className="mt-16">
-            <h3 className="text-xl font-extrabold text-navy mb-5">قصص أخرى من المجتمع</h3>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {others.map((s) => (
-                <Link
-                  key={s.id}
-                  to="/member-of-month"
-                  className="rounded-[18px] bg-white hairline p-4 hover:shadow-sm transition-shadow"
-                >
-                  <SafeImg
-                    src={s.image}
-                    fallback={imageFallback}
-                    alt=""
-                    className="w-full aspect-[4/3] object-cover rounded-[12px]"
-                  />
-                  <p className="mt-3 font-bold text-navy text-sm line-clamp-2">{s.title}</p>
-                  <p className="mt-1 text-[12px] text-muted">{s.author}</p>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
+            )}
+          </div>
+        </>
+      )}
+      {others.length > 0 && (
+        <section className="wrap sec-m">
+          <h2 className="h2 mb-8">قصص سابقة</h2>
+          <div className="rows">
+            {others.map((s) => (
+              <article key={s.id} className="grid grid-cols-[96px_1fr] gap-x-6 py-6">
+                <Portrait src={s.image} name={s.author} ratio="ratio-11" />
+                <div>
+                  <h3 className="h3"><bdi>{s.author}</bdi></h3>
+                  <p className="text-muted">{s.title}</p>
+                  <p className="mt-2">{firstSentence(s.excerpt, 240)}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   )
 }

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 type LogoProps = {
-  /** full = light-bg logo (header), light = dark-bg logo (footer), mark = icon only */
+  /** full = on light, light = on navy, mark = symbol only */
   variant?: 'full' | 'mark' | 'light'
   className?: string
   to?: string | null
@@ -9,15 +9,10 @@ type LogoProps = {
 }
 
 const sizes = {
-  sm: { full: 'h-9', mark: 'h-8 w-8' },
-  md: { full: 'h-11', mark: 'h-10 w-10' },
-  lg: { full: 'h-14', mark: 'h-12 w-12' },
+  sm: { mark: 'h-9', text: 'text-[19px]' },
+  md: { mark: 'h-11', text: 'text-[22px]' },
+  lg: { mark: 'h-14', text: 'text-[26px]' },
 }
-
-const FULL_LOGOS = {
-  full: '/raida-logo-light.png',
-  light: '/raida-logo-dark.png',
-} as const
 
 export function RaidaMark({ className = '', title = 'RAIDA' }: { className?: string; title?: string }) {
   return (
@@ -34,29 +29,33 @@ export function RaidaMark({ className = '', title = 'RAIDA' }: { className?: str
 
 export default function Logo({ variant = 'full', className = '', to = '/', size = 'md' }: LogoProps) {
   const s = sizes[size]
+  const onNavy = variant === 'light'
 
-  const content =
-    variant === 'mark' ? (
-      <RaidaMark className={`${s.mark} shrink-0`} />
-    ) : (
+  const content = (
+    <>
       <img
-        src={FULL_LOGOS[variant]}
-        alt="RAIDA رائدة"
-        className={`${s.full} w-auto max-w-[min(100%,12.5rem)] object-contain object-right shrink-0`}
+        src={onNavy ? '/media/logo-ivory.png' : '/media/logo-navy.png'}
+        alt={variant === 'mark' ? 'RAIDA رائدة' : ''}
+        width={223}
+        height={240}
+        className={`${s.mark} w-auto shrink-0`}
         draggable={false}
       />
-    )
+      {variant !== 'mark' && (
+        <span
+          className={`font-display font-semibold leading-none ${s.text} ${onNavy ? 'text-ivory' : 'text-navy'}`}
+        >
+          رائدة
+        </span>
+      )}
+    </>
+  )
+  const classes = `inline-flex items-center gap-2.5 ${className}`
 
-  if (to === null) {
-    return <span className={`inline-flex items-center ${className}`}>{content}</span>
-  }
+  if (to === null) return <span className={classes}>{content}</span>
 
   return (
-    <Link
-      to={to}
-      className={`inline-flex items-center pressable-soft ${className}`}
-      aria-label="RAIDA رائدة — الصفحة الرئيسية"
-    >
+    <Link to={to} className={classes} aria-label="RAIDA رائدة، الصفحة الرئيسية">
       {content}
     </Link>
   )

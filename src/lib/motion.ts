@@ -19,9 +19,9 @@ export const fade = {
 }
 
 export const fadeUp = {
-  initial: { opacity: 0, y: 18 },
+  initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: 8 },
+  exit: { opacity: 0, y: 4 },
 }
 
 export const materialize = {
